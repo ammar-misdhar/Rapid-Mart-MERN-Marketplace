@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 export default function ProductCard({ role, productData, selectedProductID, searchedProduct, handleEdit, clickPlaceOrder, clickManageReview, pageNo, currentPage, totalPage }) {
-  const imgUrl = process.env.REACT_APP_API_URL;
+  // const imgUrl = process.env.REACT_APP_API_URL;
   const searchLocalStorage = localStorage.getItem('search');
 
   const [search, setSearch] = useState("")//local storage memory
@@ -23,22 +23,24 @@ export default function ProductCard({ role, productData, selectedProductID, sear
 
   return (
     <>
-      <nav className="navbar navbar-light bg-light mb-2">
-        <form className="d-flex mx-auto w-50">
-          <div className="input-group">
+      <nav className="navbar navbar-light bg-light mb-2 px-2 px-sm-3">
+        {/* Fits 100% on mobile, capped at 50% max-width for PC/Desktop */}
+        <form className="d-flex mx-auto w-100" style={{ maxWidth: '500px' }}>
+          <div className="input-group w-100">
             <input
               className="form-control"
               type="text"
               placeholder="Search a product"
               value={search} // Important: Bind value to state
               onChange={(e) => {
-                setSearch(e.target.value);
+                const value = e.target.value;
+                setSearch(value);
 
-                if (e.target.value) {
-                  setFleg(false)
-                } else (
-                  setFleg(true)
-                )
+                if (value) {
+                  setFleg(false);
+                } else {
+                  setFleg(true);
+                }
               }}
             />
             {/* Only show Cancel button if there is text in the search */}
@@ -51,7 +53,7 @@ export default function ProductCard({ role, productData, selectedProductID, sear
 
                   setSearch("");             // Clear local input state
                   searchedProduct("");       // Reset the parent filter
-                  setFleg(true)
+                  setFleg(true);
                 }}
               >
                 X
@@ -63,11 +65,11 @@ export default function ProductCard({ role, productData, selectedProductID, sear
               type="submit"
               disabled={fleg}
               onClick={(e) => {
+                e.preventDefault();
                 localStorage.setItem('search', search);
 
-                e.preventDefault();
                 searchedProduct(search);
-                setFleg(true)
+                setFleg(true);
               }}
             >
               Search
@@ -78,18 +80,24 @@ export default function ProductCard({ role, productData, selectedProductID, sear
 
 
       {role === 'seller' && (
-        <h4 className="fw-bold m-3">View my Prouct</h4>
+        <h4 className="fw-bold m-4">My Prouct's</h4>
       )}
 
       {!search && !productData.length > 0 && (
-        <><h1 className="d-flex pt-5 justify-content-center">No product...</h1></>
+        <div className="text-center py-5">
+          <h1 className="display-6 text-muted fw-light">No Product Found</h1>
+          <p className="text-secondary">It looks like there's nothing here yet.</p>
+        </div>
       )}
       {search && !productData.length > 0 && (
-        <><h1 className="d-flex pt-5 justify-content-center">No product like that</h1></>
+        <div className="text-center py-5">
+          <h1 className="display-6 text-muted fw-light">No product like that</h1>
+          <p className="text-secondary">It looks like there's nothing here yet.</p>
+        </div>
       )}
 
 
-{/* Card section start */}
+      {/* Card section start */}
       <div className="container">
         {/* Added a row with responsive column counts */}
         <div className="row g-3">
@@ -103,9 +111,13 @@ export default function ProductCard({ role, productData, selectedProductID, sear
                 {/* Top: Square Image */}
                 <div className="position-relative">
                   <img
-                    src={`${imgUrl}/images/${item.image}`}
+
+                    //src={`${imgUrl}/images/${item.image}`}
+                    src={item.image}
                     className="card-img-top"
                     alt={item.productName}
+                    loading="lazy"
+                    decoding="async"
                     style={{
                       aspectRatio: '1/1',
                       objectFit: 'cover',
@@ -133,7 +145,7 @@ export default function ProductCard({ role, productData, selectedProductID, sear
                   </p>
 
                   <div className="mt-auto">
-                    <h5 className="text-primary fw-bold mb-2">LKR {item.sellingPrice}</h5>
+                    <h5 className="text-primary fw-bold mb-2">LKR {item.sellingPrice.toLocaleString()}</h5>
 
                     {role === 'seller' ? (
                       <div className="d-flex flex-column gap-1">
@@ -144,23 +156,23 @@ export default function ProductCard({ role, productData, selectedProductID, sear
                         >
                           Manage Review
                         </button>
-                        
-                          <button
-                            className="btn btn-sm btn-outline-warning w-100 py-1"
-                            onClick={(e) => { e.stopPropagation(); handleEdit(item._id); }}
-                            style={{ fontSize: '0.75rem' }}
-                          >
-                            Edit Product
-                          </button>
-                          <button
-                            className="btn btn-sm btn-danger w-100 py-1"
-                            onClick={(e) => e.stopPropagation()}
-                            style={{ fontSize: '0.75rem' }}
-                          >
-                            Delete Product
-                          </button>
-                        </div>
-                      
+
+                        <button
+                          className="btn btn-sm btn-outline-warning w-100 py-1"
+                          onClick={(e) => { e.stopPropagation(); handleEdit(item._id); }}
+                          style={{ fontSize: '0.75rem' }}
+                        >
+                          Edit Product
+                        </button>
+                        <button
+                          className="btn btn-sm btn-danger w-100 py-1"
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ fontSize: '0.75rem' }}
+                        >
+                          Delete Product
+                        </button>
+                      </div>
+
                     ) : (
                       <>
                         {item.productStock !== 0 ? (

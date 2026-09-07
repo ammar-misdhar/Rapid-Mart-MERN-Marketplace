@@ -1,12 +1,36 @@
 import mongoose from "mongoose";
 import productModel from "../model/productMoodel.js";
+import { v2 as cloudinary } from "cloudinary";
+import { Readable } from 'stream';
+
+// Calling config() with no arguments forces Cloudinary to read process.env.CLOUDINARY_URL
+cloudinary.config();
+
+const uploadToCloudinary = (fileBuffer) => {
+    return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+            { folder: 'marketplace_products' },
+            (error, result) => {
+                if (result) resolve(result);
+                else reject(error);
+            }
+        );
+
+        Readable.from(fileBuffer).pipe(uploadStream);
+    });
+};
 
 //post new product seller
 const postNewProduct = async (req, res) => {
     const sellerID = req.user.id;
     const { productName, productDescription, productStock, costPrice, sellingPrice } = req.body;
     try {
-        const image = req.file.filename;//product image
+        //const image = req.file.filename;//product image
+        if (!req.file) {
+            return res.status(400).json({ message: 'Product image is required.' });
+        }
+
+        const cloudinaryResult = await uploadToCloudinary(req.file.buffer);
 
         const newProduct = new productModel({
             productName,
@@ -14,7 +38,8 @@ const postNewProduct = async (req, res) => {
             productStock,
             costPrice,
             sellingPrice,
-            image,
+            //image,
+            image: cloudinaryResult.secure_url,
             sellerID: new mongoose.Types.ObjectId(sellerID)
         });
 
@@ -110,7 +135,7 @@ const getProductByID = async (req, res) => {
     const prdId = req.params.prdId;
     try {
         const product = await productModel.findById(prdId)
-            .select('productName productDescription productStock sellingPrice image')
+            .select('productName productDescription productStock costPrice sellingPrice image')
         if (!product) return res.status(404).json("Product not found !");
         res.status(200).json(product)
     } catch (error) {
@@ -135,8 +160,10 @@ const updateProduct = async (req, res) => {
         sellerID: new mongoose.Types.ObjectId(sellerID)
     };
 
+    // If the user uploaded a new image, send memory buffer to Cloudinary
     if (req.file) {
-        updateData.image = req.file.filename;
+        const cloudinaryResult = await uploadToCloudinary(req.file.buffer);
+        updateData.image = cloudinaryResult.secure_url;
     }
 
     try {

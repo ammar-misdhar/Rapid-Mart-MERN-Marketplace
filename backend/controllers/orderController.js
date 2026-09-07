@@ -5,10 +5,12 @@ import productModel from "../model/productMoodel.js";
 
 //post order
 const postOrder = async (req, res) => {
-    const { productID, quantity, status, trackingNo, address, amount } = req.body;
+    const { productID, quantity, status, trackingNo, address } = req.body;
     const customerID = req.user.id;
 
-    const verifyProduct = await productModel.findById(productID);
+    const verifyProduct = await productModel.findById(productID)
+        .select('sellingPrice')
+    const amount = verifyProduct.sellingPrice * quantity
 
     if (!verifyProduct) return res.status(401).json({ message: "Product not found" });
 
@@ -33,18 +35,34 @@ const postOrder = async (req, res) => {
 
 //get customer order by id token
 const getCustomerOrder = async (req, res) => {
+    const filter = req.query.filter;
     try {
-        const order = await orderModel.find({ customerID: req.user.id })
-            .populate({
-                path: 'productID',
-                select: 'productName sellingPrice image',
+        if (filter === "" || filter === "allOrders") {
+            const order = await orderModel.find({ customerID: req.user.id })
+                .populate({
+                    path: 'productID',
+                    select: 'productName sellingPrice image',
 
-                populate: ({
-                    path: 'sellerID',
-                    select: 'userName firstName lastName'
-                })
-            }).sort({ createdAt: -1 })
-        res.status(200).json(order);
+                    populate: ({
+                        path: 'sellerID',
+                        select: 'contact firstName lastName'
+                    })
+                }).sort({ createdAt: -1 })
+            res.status(200).json(order);
+        } else {
+            const order = await orderModel.find({ customerID: req.user.id, status: filter })
+                .populate({
+                    path: 'productID',
+                    select: 'productName sellingPrice image',
+
+                    populate: ({
+                        path: 'sellerID',
+                        select: 'contact firstName lastName'
+                    })
+                }).sort({ createdAt: -1 })
+            res.status(200).json(order);
+        }
+
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: error.message });
@@ -55,22 +73,41 @@ const getCustomerOrder = async (req, res) => {
 //get seller order by Id 
 const getSellerOrder = async (req, res) => {
     const selId = req.user.id;
+    const filter = req.query.filter;
     try {
-        const allOrder = await orderModel.find()
-            .populate({
-                path: 'productID',
-                //match: { sellerID: selId },
-                select: 'productName sellingPrice sellerID image'
-            })
+        if (filter === "" || filter === "allOrders") {
+            const allOrder = await orderModel.find()
+                .populate({
+                    path: 'productID',
+                    //match: { sellerID: selId },
+                    select: 'productName sellingPrice sellerID image'
+                })
+                .populate({
+                    path: 'customerID',
+                    select: 'firstName lastName contact'
+                }).sort({ createdAt: -1 })
 
-            .populate({
-                path: 'customerID',
-                select: 'firstName lastName contact'
-            }).sort({ createdAt: -1 })
+            // const filteredOrders = allOrder.filter(order => order.productID !== null);
+            const filteredOrders = allOrder.filter(order => order.productID?.sellerID.toString() === selId.toString());
+            res.status(200).json(filteredOrders);
+        } else {
+            const allOrder = await orderModel.find({ status: filter })
+                .populate({
+                    path: 'productID',
+                    //match: { sellerID: selId },
+                    select: 'productName sellingPrice sellerID image'
+                })
 
-        // const filteredOrders = allOrder.filter(order => order.productID !== null);
-        const filteredOrders = allOrder.filter(order => order.productID?.sellerID.toString() === selId.toString());
-        res.status(200).json(filteredOrders);
+                .populate({
+                    path: 'customerID',
+                    select: 'firstName lastName contact'
+                }).sort({ createdAt: -1 })
+
+            // const filteredOrders = allOrder.filter(order => order.productID !== null);
+            const filteredOrders = allOrder.filter(order => order.productID?.sellerID.toString() === selId.toString());
+            res.status(200).json(filteredOrders);
+        }
+
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: error.message });

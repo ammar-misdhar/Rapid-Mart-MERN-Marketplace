@@ -5,7 +5,7 @@ export const UserContext = createContext();
 export const UserProvider = ({ children }) => {
     const apiUrl = process.env.REACT_APP_API_URL;
 
-    const [userData, setUserData] = useState({});
+    const [userData, setUserData] = useState(null);
 
     useEffect(() => {
         const token = localStorage.getItem("token");
@@ -49,10 +49,10 @@ export const UserProvider = ({ children }) => {
     }
 
     const signOut = () => {
-        setUserData({})
         localStorage.removeItem("token");
         localStorage.removeItem("userRole");
         localStorage.removeItem("search");
+        setUserData(null)
     }
 
 

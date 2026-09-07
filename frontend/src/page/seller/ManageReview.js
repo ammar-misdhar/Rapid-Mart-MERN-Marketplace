@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useParams } from "react-router-dom"
 import SellerNavBar from "../../component/seller/SellerNavBar";
 import ReviewCard from "../../component/sheared/ReviewCard";
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 export default function ManageReview() {
 
@@ -68,9 +70,9 @@ export default function ManageReview() {
         }).then((res) => {
             if (res.ok) {
                 getSellerReview();
-                console.log("replay posted")
+                toast.success("replay posted")
             } else {
-                console.log("can'post replay")
+                toast.error("can'post replay")
             }
         })
     }
@@ -83,16 +85,17 @@ export default function ManageReview() {
             }
         }).then((res) => {
             if (res.status === 204) {
-                alert("replay deleted !")
+                toast.success("replay deleted !")
                 getSellerReview();
             } else {
-                console.log("can't delete replay")
+                toast.error("can't delete replay")
             }
         })
     }
 
     return (
         <>
+        <ToastContainer position="top-right" autoClose={3000} hideProgressBar={true} />
             <SellerNavBar />
             <ReviewCard reviewData={reviewData}
                 productData={productData}

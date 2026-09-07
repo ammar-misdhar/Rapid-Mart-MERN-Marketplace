@@ -1,5 +1,6 @@
 import { json } from "express";
 import sellerModel from "../model/sellerModel.js"
+import bcrypt from "bcrypt"
 
 //post new seller
 const postSeller = async (req, res) => {
@@ -11,7 +12,10 @@ const postSeller = async (req, res) => {
             return res.status(400).json({ message: "seller already existed" });
         }
 
-        const newSeller = new sellerModel({ userName, firstName, lastName, password, email, contact })
+        const saltRounds = 10;
+        const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+        const newSeller = new sellerModel({ userName, firstName, lastName, password: hashedPassword, email, contact })
         await newSeller.save();
         res.status(200).json(newSeller);
     } catch (error) {
@@ -33,16 +37,53 @@ const getSellerByID = async (req, res) => {
     }
 }
 
+//get seller by id for manage seller profile
+const getSellerByIDForProfile = async (req, res) => {
+    const id = req.user.id;
+    try {
+        const seller = await sellerModel.findById(id)
+            .select('userName firstName lastName email contact')
+        res.status(200).json(seller)
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ message: error.message })
+    }
+}
+
 //update seller
 const putSeller = async (req, res) => {
     const id = req.user.id
-    const { userName, firstName, lastName, password, email, contact } = req.body;
+    const { userName, firstName, lastName, email, contact, currentPassword, newPassword } = req.body;
     try {
-        const updateSeller = await sellerModel.findByIdAndUpdate(id, { userName, firstName, lastName, password, email, contact }, { new: true })
-        if (!updateSeller) {
-            console.log("unable to update seller")
+        const exsistSeller = await sellerModel.findById(id);
+        if (!exsistSeller) return res.status(403).json("User not found");
+
+        const data = {
+            userName: userName,
+            firstName: firstName,
+            lastName: lastName,
+            email: email,
+            contact: contact
         }
-        res.json(updateSeller);
+        const verifyExsistEmail = await sellerModel.findOne({ email: email, _id: { $ne: id } });
+        if (verifyExsistEmail) return res.status(400).json({ message: "invalid email" });
+
+        if (newPassword) {
+            if (!currentPassword) return res.status(400).json({ message: "Current password is required" });
+
+            const validCurrentPass = await bcrypt.compare(currentPassword, exsistSeller.password);
+            if (validCurrentPass) {
+                const saltRounds = 10;
+                const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
+                data.password = await hashedPassword
+            } else {
+                return res.status(400).json({ message: "invalid current password" });
+            }
+        }
+
+        const updateSeller = await sellerModel.findByIdAndUpdate(id, { $set: data }, { new: true })
+        res.status(200).json(updateSeller);
+
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: error.message })
@@ -61,4 +102,4 @@ const deleteSeller = async (req, res) => {
     }
 }
 
-export { postSeller, putSeller, deleteSeller, getSellerByID };
+export { postSeller, putSeller, deleteSeller, getSellerByID, getSellerByIDForProfile };

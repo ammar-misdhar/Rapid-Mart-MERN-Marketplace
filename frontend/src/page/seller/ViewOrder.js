@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import SellerNavBar from "../../component/seller/SellerNavBar";
 import OrderList from "../../component/sheared/OrderList";
 import { useEffect, useState } from "react";
@@ -8,41 +8,20 @@ export default function ViewOrders() {
     const apiUrl = process.env.REACT_APP_API_URL;
 
     const navigate = useNavigate();
-    
+
     const role = "seller";//for ui changes
     const token = localStorage.getItem("token");
 
     const [OrderData, setOrderData] = useState([]);
+    const [serachParms, setSearchParams] = useSearchParams();
+    const filter = serachParms.get("filter") || ""
 
     // const [product, setProduct] = useState([]);
     // const [orders, setOrders] = useState([]);
     // const [customer, setCustomer] = useState([]);
-    
+
     useEffect(() => {
         if (!token) return;
-
-        //get seller order
-        const getSellerOrder = () => {
-            fetch(apiUrl + `/order/seller`, {
-                method: "GET",
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
-            }).then((res) => {
-                if (!res.ok) {
-                    return null;
-                }
-                return res.json()
-
-            }).then((res) => {
-                if (res) {
-                    setOrderData(res);
-                } else {
-                    console.log("can't get orders !")
-                }
-            })
-        }
         getSellerOrder()
 
         // const getAllData = async () => {
@@ -57,9 +36,30 @@ export default function ViewOrders() {
         // }
 
         // getAllData();
-    }, [token])
+    }, [token, filter])
 
+    //get seller order
+    const getSellerOrder = () => {
+        fetch(apiUrl + `/order/seller?filter=${filter}`, {
+            method: "GET",
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        }).then((res) => {
+            if (!res.ok) {
+                return null;
+            }
+            return res.json()
 
+        }).then((res) => {
+            if (res) {
+                setOrderData(res);
+            } else {
+                console.log("can't get orders !")
+            }
+        })
+    }
     // const ord = orders.map((order) => {
     //     const prd = product.find((product) => product._id === order.productID);
     //     const cust = customer.find((customer) => customer._id === order.customerID);
@@ -85,12 +85,19 @@ export default function ViewOrders() {
         navigate('/manage-order/' + e);
     }
 
+    const filteredOrder = (e) => {
+        setSearchParams({ filter: e })
+    }
+
+
     return (
         <>
             <SellerNavBar />
             <OrderList OrderData={OrderData}
                 role={role}
                 clickEdit={clickEdit}
+                filteredOrder={filteredOrder}
+                filter={filter}
             />
         </>
     );

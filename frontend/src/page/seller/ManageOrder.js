@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import OrderForm from "../../component/seller/OrderForm";
 import { useNavigate, useParams } from "react-router-dom";
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 export default function ManageOrder() {
     const apiUrl = process.env.REACT_APP_API_URL;
@@ -42,11 +44,11 @@ export default function ManageOrder() {
             body: JSON.stringify({ status: e.status, trackingNo: e.trackingNo, sellerNote: e.sellerNote })
         }).then((res) => {
             if (res.ok) {
-                alert("Status Updated");
+                toast.success("Status Updated");
                 getOrderByID();
 
             } else {
-                alert("Can't update !")
+                toast.error("Can't update !")
             }
         })
     }
@@ -56,8 +58,12 @@ export default function ManageOrder() {
     }
 
     return (
-        <OrderForm orderData={orderData}
-            UpdateOrder={UpdateOrder}
-            closeCliked={closeCliked} />
+        <>
+            <ToastContainer position="top-right" autoClose={3000} hideProgressBar={true} />
+            <OrderForm orderData={orderData}
+                UpdateOrder={UpdateOrder}
+                closeCliked={closeCliked}
+            />
+        </>
     )
 }

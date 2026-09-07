@@ -2,15 +2,19 @@ import { useNavigate, useParams } from "react-router-dom";
 import AddOrder from "../../component/customer/AddOrder";
 import { useEffect, useState } from "react";
 import CustomerNavbar from "../../component/customer/CustomerNavBar";
-
+import { useContext } from "react";
+import { UserContext } from "../../context/UserContext";
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 export default function PlaceOrder() {
     const apiUrl = process.env.REACT_APP_API_URL;
-    const navigate = useNavigate();
-
     const token = localStorage.getItem('token');
+    const role = localStorage.getItem("userRole");
+    const { userData } = useContext(UserContext);
     const { prdId } = useParams();
 
+    const navigate = useNavigate();
     const [productData, setProductData] = useState({});
 
     useEffect(() => {
@@ -39,39 +43,44 @@ export default function PlaceOrder() {
     const prdQuantity = (e) => {
         if (!productData) return;
 
-        //store to order collection
-        fetch(apiUrl + '/order', {
-            method: "POST",
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-type': 'application/json'
-            },
-            //customer id send via headers
-            body: JSON.stringify({ productID: prdId, quantity: e.quantity, status: "panding", address: e.address, amount: e.amount })
-        }).then((res) => {
-            if (!res.ok) {
-                alert("can't place order !")
-            } else {
-                alert("Order placement successfull !")
-                //calculate reduce stock
-                const reducedStock = productData.productStock - e.quantity;
-                //update stock in product collection
-                fetch(apiUrl + '/product/stock/' + prdId, {
-                    method: "PATCH",
-                    headers: {
-                        'Content-type': 'application/json'
-                    },
-                    body: JSON.stringify({ productStock: reducedStock })
-                }).then((res) => {
-                    if (!res.ok) {
-                        console.log("Can't reduce stock")
-                    } else {
-                        console.log("Stock updated")
-                        getProductData();
-                    }
-                })
-            }
-        })
+        if (userData != null && role === "customer") {
+            //store to order collection
+            fetch(apiUrl + '/order', {
+                method: "POST",
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-type': 'application/json'
+                },
+                //customer id send via headers
+                body: JSON.stringify({ productID: prdId, quantity: e.quantity, status: "Pending", address: e.address })
+            }).then((res) => {
+                if (!res.ok) {
+                    toast.error("Can't place order!");
+                } else {
+                    toast.success("Order placement successfull !")
+                    //calculate reduce stock
+                    const reducedStock = productData.productStock - e.quantity;
+                    //update stock in product collection
+                    fetch(apiUrl + '/product/stock/' + prdId, {
+                        method: "PATCH",
+                        headers: {
+                            'Content-type': 'application/json'
+                        },
+                        body: JSON.stringify({ productStock: reducedStock })
+                    }).then((res) => {
+                        if (!res.ok) {
+                            console.log("Can't reduce stock")
+                        } else {
+                            console.log("Stock updated")
+                            getProductData();
+                        }
+                    })
+                }
+            })
+        } else {
+            navigate(`/customer-login?redirectTo=place-order/${prdId}`)
+        }
+
 
     }
 
@@ -81,6 +90,7 @@ export default function PlaceOrder() {
 
     return (
         <>
+            <ToastContainer position="top-right" autoClose={3000} hideProgressBar={true} />
             <CustomerNavbar />
             <AddOrder productData={productData}
                 prdQuantity={prdQuantity}

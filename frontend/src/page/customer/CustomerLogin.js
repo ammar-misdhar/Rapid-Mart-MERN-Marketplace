@@ -1,15 +1,19 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useContext } from "react";
 import { UserContext } from "../../context/UserContext";
 import AuthLoginForm from "../../component/sheared/AuthLoginForm";
+import { toast, ToastContainer } from 'react-toastify';
 
 export default function CustomerLogin() {
     const apiUrl = process.env.REACT_APP_API_URL;
-
-    const role = "customer";
     const { fetchUser } = useContext(UserContext);
+    const role = "customer";
+
+    const [searchParam] = useSearchParams();//to see url
+    const redirectTo = searchParam.get('redirectTo') || "";
 
     const navigate = useNavigate();
+
 
     const loginData = (e) => {
         fetch(apiUrl + '/api/auth/customer', {
@@ -29,10 +33,15 @@ export default function CustomerLogin() {
             if (data && data.token) {
                 fetchUser(data.token, role);
                 console.log("customer verified");
-                navigate('/shop'); // Fixed typo to navigate
+
+                if (redirectTo === "") {
+                    navigate('/shop'); // Fixed typo to navigate
+                } else {
+                    navigate(`/${redirectTo}`);
+                }
             } else {
                 // This runs if the response was NOT ok (because we returned null)
-                alert("Invalid email or password");
+                toast.error("Invalid email or password");
             }
         }).catch((err) => {
             // This only runs if there is a network/server crash
@@ -40,13 +49,16 @@ export default function CustomerLogin() {
         });
     }
     const signUp = (e) => {
-        if(e==="customer"){
+        if (e === "customer") {
             navigate('/customer-register')
         }
     }
     return (
-        <AuthLoginForm loginData={loginData}
-            signUp={signUp}
-            role={role} />
+        <>
+            <ToastContainer position="top-right" autoClose={3000} hideProgressBar={true} />
+            <AuthLoginForm loginData={loginData}
+                signUp={signUp}
+                role={role} />
+        </>
     )
 }

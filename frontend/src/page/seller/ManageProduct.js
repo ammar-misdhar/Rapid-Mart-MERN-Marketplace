@@ -1,6 +1,9 @@
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import ProductForm from "../../component/seller/ProductForm";
 import { useEffect, useState } from "react";
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import SellerNavBar from "../../component/seller/SellerNavBar";
 
 export default function ManageProduct() {
     const apiUrl = process.env.REACT_APP_API_URL;
@@ -8,6 +11,7 @@ export default function ManageProduct() {
     const navigate = useNavigate();
     const [searchParam] = useSearchParams();
     const [selectedProduct, setselectedProduct] = useState({});//for upadte data fill
+    const [aiDescriptionText, setAiDescriptionText] = useState("");
 
     const token = localStorage.getItem("token");
     const { oparator } = useParams();
@@ -63,29 +67,57 @@ export default function ManageProduct() {
             body: data
         }).then((res) => {
             if (!res.ok) {
-                alert("can't do this oparation")
+                toast.error("can't do this oparation")
             } else {
                 if (oparator === "add-prd") {
-                    alert("Product posted")
+                    toast.success("Product posted")
                 } else {
-                    alert("Product Updated")
+                    toast.success("Product Updated")
                 }
             }
         })
     }
 
     const goBack = () => {
-        navigate(-1)
+        navigate('/dashboard')
+    }
+
+    const fetchAiDescription = (productName) => {
+        setAiDescriptionText("");
+        fetch(apiUrl + `/api/ai/generate-description`, {
+            method: "POST",
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ name: productName })
+        }).then((res) => {
+            if (!res.ok) {
+                return null
+            }
+            return res.json();
+        }).then((data) => {
+            if (data) {
+                setAiDescriptionText(data.description);
+            } else {
+                setAiDescriptionText("error");
+                toast.error("Can't Genarate AI Description");
+            }
+        })
     }
 
     return (
-
-        <ProductForm
-            formData={formData}
-            goBack={goBack}
-            selectedProduct={selectedProduct}
-            oparator={oparator}
-        />
+        <>
+            <ToastContainer position="top-right" autoClose={3000} hideProgressBar={true} />
+            <SellerNavBar/>
+            <ProductForm
+                formData={formData}
+                goBack={goBack}
+                fetchAiDescription={fetchAiDescription}
+                selectedProduct={selectedProduct}
+                oparator={oparator}
+                aiDescriptionText={aiDescriptionText}
+            />
+        </>
 
     )
 }

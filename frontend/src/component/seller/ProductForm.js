@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
 
-export default function ProductForm({ formData, oparator, selectedProduct, goBack }) {
-    const ImageUrl = process.env.REACT_APP_API_URL;
+export default function ProductForm({ formData, oparator, selectedProduct, goBack, fetchAiDescription, aiDescriptionText }) {
+    //const ImageUrl = process.env.REACT_APP_API_URL;
 
+    const [isAiLoading, setIsAiLoading] = useState(false);
     const [formValue, setFormValue] = useState({
         productName: "",
         productDescription: "",
@@ -25,7 +26,18 @@ export default function ProductForm({ formData, oparator, selectedProduct, goBac
                 }
             )
         }
-    }, [selectedProduct])
+
+        if (aiDescriptionText) {
+            
+            if (aiDescriptionText !== "error") {
+                setFormValue({ ...formValue, productDescription: aiDescriptionText });
+            }
+            setIsAiLoading(false); // Re-enables the button once text arrives
+        }
+        
+    }, [selectedProduct, aiDescriptionText])
+
+    // const AiButtonFlag = formValue.productName !== "";
 
     const isFormValid =
         formValue.productName.trim() !== "" &&
@@ -75,7 +87,8 @@ export default function ProductForm({ formData, oparator, selectedProduct, goBac
                                                 />
                                             ) : formValue.image ? (
                                                 <img
-                                                    src={`${ImageUrl}/images/${formValue.image}`}
+                                                    //src={`${ImageUrl}/images/${formValue.image}`}
+                                                    src={formValue.image}
                                                     alt="Preview"
                                                     className="rounded-3 shadow-sm border"
                                                     style={{ width: '180px', height: '180px', objectFit: 'cover' }}
@@ -115,11 +128,32 @@ export default function ProductForm({ formData, oparator, selectedProduct, goBac
                                     />
                                 </div>
 
+                                {/* Product Description Field with Updated AI Button */}
                                 <div className="mb-3">
-                                    <label className="form-label fw-bold">Product Description*</label>
+                                    <div className="d-flex justify-content-between align-items-center mb-2">
+                                        <label className="form-label fw-bold mb-0">Product Description*</label>
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary rounded-pill btn-sm d-flex align-items-center gap-1"
+                                            disabled={!formValue.productName.trim() || isAiLoading}
+                                            onClick={() => {
+                                                setIsAiLoading(true);
+                                                fetchAiDescription(formValue.productName);
+                                            }}
+                                        >
+                                            {isAiLoading ? (
+                                                <>
+                                                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                    <span>Generating...</span>
+                                                </>
+                                            ) : (
+                                                "Generate with AI"
+                                            )}
+                                        </button>
+                                    </div>
                                     <textarea
                                         className="form-control"
-                                        placeholder="Tell customers about the features, warranty, etc..."
+                                        placeholder="Describe your product's key features, specifications, and warranty details to help buyers make a decision..."
                                         rows="4"
                                         name="productDescription"
                                         value={formValue.productDescription}

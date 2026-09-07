@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import OrderList from "../../component/sheared/OrderList";
 import CustomerNavbar from "../../component/customer/CustomerNavBar";
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import { useSearchParams } from "react-router-dom";
 
 export default function MyOrders() {
     const apiUrl = process.env.REACT_APP_API_URL;
@@ -9,6 +12,8 @@ export default function MyOrders() {
     const token = localStorage.getItem("token")
 
     const [OrderData, setOrderData] = useState([]);
+    const [serachParms, setSearchParams] = useSearchParams();
+    const filter = serachParms.get("filter") || ""
 
     // const [orderdata, setOrderData] = useState([]);
     // const [productdata, setProductData] = useState([]);
@@ -32,10 +37,10 @@ export default function MyOrders() {
         // }
         // loadAlldata()
 
-    }, [token]);
+    }, [token,filter]);
 
     const getCustomerOrder = () => {
-        fetch(apiUrl + '/order/customer', {
+        fetch(apiUrl + `/order/customer?filter=${filter}`, {
             method: "GET",
             headers: {
                 'Authorization': `Bearer ${token}`,
@@ -77,7 +82,7 @@ export default function MyOrders() {
 
     // //selected customer orders
     // const slectedOrder = ord.filter((item) => item.customerID === cusId);
-    
+
     const cancelOrder = (e) => {
         fetch(apiUrl + `/order/${e}`, {
             method: "PATCH",
@@ -87,21 +92,28 @@ export default function MyOrders() {
             body: JSON.stringify({ status: "Order Canceled" })
         }).then((res) => {
             if (res.ok) {
-                alert("Order Canceled!")
+                toast.success("Order Canceled!")
                 getCustomerOrder();
             } else {
-                alert("Can't Cancele Order!")
+                toast.error("Can't Cancele Order!")
 
             }
         })
     }
+    const filteredOrder = (e) => {
+        setSearchParams({ filter: e })
+    }
 
     return (
         <>
+            <ToastContainer position="top-right" autoClose={3000} hideProgressBar={true} />
             <CustomerNavbar />
             <OrderList OrderData={OrderData}
                 role={role}
-                cancelOrder={cancelOrder} />
+                cancelOrder={cancelOrder}
+                filteredOrder={filteredOrder}
+                filter={filter}
+            />
         </>
     )
 }

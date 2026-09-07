@@ -14,6 +14,8 @@ import SellerLogin from "../page/seller/SellerLogin";
 import ManageReview from "../page/seller/ManageReview";
 import CustomerRegister from "../page/customer/CustomerRegister";
 import SellerRegister from "../page/seller/SellerRegister";
+import SellerProfile from "../page/seller/SellerProfile";
+import CustomerProfile from "../page/customer/CustomerProfile";
 
 export default function AppRoutes() {
     return (
@@ -28,6 +30,7 @@ export default function AppRoutes() {
                 <Route path="/place-order/:prdId" element={<PlaceOrder />} />
                 <Route path="/treck-order" element={<MyOrders />} />
                 <Route path="/customer-register" element={<CustomerRegister />} />
+                <Route path="/customer-profile" element={<CustomerProfile/>} />
                 {/* Seller Pages Routes */}
                 <Route path="/seller-login" element={<SellerLogin />} />
                 <Route path="/dashboard" element={<ViewProduct />} />
@@ -35,7 +38,8 @@ export default function AppRoutes() {
                 <Route path="/manage-product/:oparator" element={<ManageProduct />} />
                 <Route path="/manage-order/:ordId" element={<ManageOrder />} />
                 <Route path="/manage-review/:prdId" element={<ManageReview />} />
-                <Route path="/seller-register" element={<SellerRegister/>} />
+                <Route path="/seller-register" element={<SellerRegister />} />
+                <Route path="/seller-profile" element={<SellerProfile />} />
 
             </Routes>
         </BrowserRouter>

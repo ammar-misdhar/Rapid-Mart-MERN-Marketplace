@@ -3,7 +3,8 @@ import Imagegallery from "../../component/customer/ImageGallery";
 import { useEffect, useState } from "react";
 import CustomerNavbar from "../../component/customer/CustomerNavBar";
 import ReviewCard from "../../component/sheared/ReviewCard";
-
+import { toast, ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 export default function ProductDetails() {
     const apiUrl = process.env.REACT_APP_API_URL;
@@ -12,12 +13,12 @@ export default function ProductDetails() {
     const token = localStorage.getItem("token");
     const { prdId } = useParams();
 
-    const role="customer";
+    const role = "customer";
 
     const [productData, setProductData] = useState({});
     const [reviewData, setReviewData] = useState([]);
 
-    const [reviewButtonFlag, setReviewButtonFlag] = useState(false);//enable diable post review button
+    const [reviewButtonFlag, setReviewButtonFlag] = useState(true);//enable diable post review button
     const [loginCustomer, setLoginCustomer] = useState("");//customer id for show delete button for posted review
 
     useEffect(() => {
@@ -44,26 +45,28 @@ export default function ProductDetails() {
 
     //get review data and check the login customr can review this product
     const getReview = () => {
-        fetch(apiUrl + `/customerReview/${prdId}`, {
-            method: "GET",
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            }
-        }).then((res) => {
-            if (!res.ok) {
-                return null;
-            }
-            return res.json()
-        }).then((res) => {
-            if (res) {
-                setReviewData(res.reviewData);
-                setLoginCustomer(res.cusId);//get customerid for delete button
-                setReviewButtonFlag(res.buttonFleg);//enable diable post review button
-            } else {
-                console.log("can't get rivew data !")
-            }
-        })
+        if (token != null) {
+            fetch(apiUrl + `/customerReview/${prdId}`, {
+                method: "GET",
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            }).then((res) => {
+                if (!res.ok) {
+                    return null;
+                }
+                return res.json()
+            }).then((res) => {
+                if (res) {
+                    setReviewData(res.reviewData);
+                    setLoginCustomer(res.cusId);//get customerid for delete button
+                    setReviewButtonFlag(res.buttonFleg);//enable diable post review button
+                } else {
+                    console.log("can't get rivew data !")
+                }
+            })
+        }
     }
 
     //post new customer review
@@ -82,11 +85,11 @@ export default function ProductDetails() {
             return res.json()
         }).then((res) => {
             if (res) {
-                console.log("review posted")
+                toast.success("review posted")
                 //checkAbilityReview();
                 getReview();
             } else {
-                console.log("can't post review")
+                toast.error("can't post review")
             }
         })
     }
@@ -101,12 +104,12 @@ export default function ProductDetails() {
             }
         }).then((res) => {
             if (res.status === 204) {
-                console.log("review deleted")
+                toast.success("review deleted")
                 //checkAbilityReview();
                 getReview();
-            } else if(res.status===400) {
-                alert("Review locked. Seller has replied.")
-            }else{
+            } else if (res.status === 400) {
+                toast.error("Review locked. Seller has replied.")
+            } else {
                 console.log("Review not found")
             }
         })
@@ -118,6 +121,7 @@ export default function ProductDetails() {
     }
     return (
         <>
+            <ToastContainer position="top-right" autoClose={3000} hideProgressBar={true} />
             <CustomerNavbar />
             <Imagegallery selectedProduct={productData}
                 placeOrder={placeOrder}

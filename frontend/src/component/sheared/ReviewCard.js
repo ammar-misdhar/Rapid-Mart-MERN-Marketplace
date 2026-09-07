@@ -1,7 +1,11 @@
 import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 
 export default function ReviewCard({ reviewData, postreview, postReplay, handleDeleteReview, handleDeleteReplay, reviewButtonFlag, loginCustomer, role, productData }) {
-    const ImageUrl = process.env.REACT_APP_API_URL;
+    //const ImageUrl = process.env.REACT_APP_API_URL;
+    const token = localStorage.getItem("token");
+    const navigate = useNavigate();
+    const { prdId } = useParams();
 
     const [review, setReview] = useState("");//for customer
     const [replay, setReplay] = useState({});//for seller
@@ -13,14 +17,16 @@ export default function ReviewCard({ reviewData, postreview, postReplay, handleD
                 {role === "seller" && (
                     <>
                         {productData.image && (
-                            <img src={`${ImageUrl}/images/${productData.image}`}
+                            <img
+                                //src={`${ImageUrl}/images/${productData.image}`}
+                                src={productData.image}
                                 alt="prd-name"
                                 className="img-fluid rounded"
                                 style={{ maxHeight: "100px" }}
                             />
                         )}
                         <h2>{productData.productName}</h2>
-                        <p>LKR : {productData.sellingPrice}.00</p>
+                        <p>LKR : {productData.sellingPrice?.toLocaleString()}.00</p>
                         <hr></hr>
                     </>
                 )}
@@ -48,8 +54,19 @@ export default function ReviewCard({ reviewData, postreview, postReplay, handleD
 
                 )}
 
-                {reviewData.length <= 0 && (
-                    <h3 className="d-flex pt-5 justify-content-center">No reviews ! </h3>
+                {reviewData.length <= 0 && token != null && (
+                    <div className="text-center py-5">
+                        <h1 className="display-6 text-muted fw-light">No Reviews Found!</h1>
+                        <p className="text-secondary">It looks like there's nothing here yet.</p>
+                    </div>
+
+                )}
+                {token === null && (
+                    <div className="text-center py-5">
+                        <h1 className="display-6 text-muted fw-light">Sign in to see reviews !</h1>
+                        <button className="btn btn-primary" onClick={() => { navigate(`/customer-login?redirectTo=/product/${prdId}`) }}>Sign in</button>
+                    </div>
+
                 )}
 
                 {reviewData.map((data) => (
