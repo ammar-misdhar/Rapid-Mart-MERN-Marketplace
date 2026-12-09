@@ -1,50 +1,99 @@
+import { randomInt } from 'crypto';
 import mongoose from "mongoose";
 import orderModel from "../model/orderModel.js";
 import productModel from "../model/productMoodel.js";
+import { calculateTotals } from "../utils/deliveryCharge.js";
 
 
 //post order
 const postOrder = async (req, res) => {
-    const { productID, quantity, status, trackingNo, address, amount } = req.body;
+    const { productID, address, recipientName, mobileNumber, secondaryMobileNumber, postalCode } = req.body;
     const customerID = req.user.id;
 
-    const verifyProduct = await productModel.findById(productID);
-
-    if (!verifyProduct) return res.status(401).json({ message: "Product not found" });
-
     try {
+        // validate quantity
+        const quantity = parseInt(req.body.quantity, 10);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+            return res.status(400).json({ message: "Invalid quantity" });
+        }
+
+        // get product from DB (price AND weight are needed for the calculation)
+        const verifyProduct = await productModel.findOne({ _id: productID, status: 1 })
+            .select('sellingPrice productWeight courierService');
+        if (!verifyProduct) return res.status(404).json({ message: "Product not found" });
+
+        // server-side calculation
+        const totals = calculateTotals(verifyProduct, quantity);
+
+        const deliveryCode = randomInt(0, 10000)
+            .toString()
+            .padStart(4, '0');
+
         const newOrder = new orderModel({
             customerID: new mongoose.Types.ObjectId(customerID),
             productID: new mongoose.Types.ObjectId(productID),
             quantity,
-            status,
-            amount,
-            trackingNo,
-            address
+            status: "Pending",                    // set by server, not the frontend
+            subTotal: totals.subTotal,
+            deliveryCharge: totals.deliveryCharge,
+            courierService: verifyProduct.courierService || "",
+            amount: totals.total,                 // amount = total
+            address,
+            recipientName,
+            mobileNumber,
+            secondaryMobileNumber,
+            postalCode,
+            deliveryCode
         });
 
-        await newOrder.save()
+        await newOrder.save();
+
+        await productModel.findByIdAndUpdate(productID, {
+            $inc: { soldCount: quantity },
+        });
+
         res.status(200).json(newOrder);
     } catch (error) {
         console.log(error);
-        res.status(500).json({ message: error.message })
+        res.status(500).json({ message: error.message });
     }
-}
+};
 
 //get customer order by id token
 const getCustomerOrder = async (req, res) => {
+    const filter = req.query.filter;
+    const page = parseInt(req.query.page || req.query.p || 1, 10);
+    const limit = parseInt(req.query.limit || 5, 10);
+
     try {
-        const order = await orderModel.find({ customerID: req.user.id })
+        const query = { customerID: req.user.id };
+        if (filter && filter !== "" && filter !== "allOrders") {
+            query.status = filter;
+        }
+
+        const total = await orderModel.countDocuments(query);
+        const orders = await orderModel.find(query)
+            .select('status quantity amount recipientName postalCode address trackingNo sellerNote mobileNumber secondaryMobileNumber createdAt productID deliveryCharge courierService')
             .populate({
                 path: 'productID',
-                select: 'productName sellingPrice image',
-
-                populate: ({
+                select: 'productName sellerID image',
+                populate: {
                     path: 'sellerID',
-                    select: 'userName firstName lastName'
-                })
-            }).sort({ createdAt: -1 })
-        res.status(200).json(order);
+                    select: 'contact firstName lastName'
+                }
+            })
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit);
+
+        res.status(200).json({
+            orders,
+            total,
+            page,
+            limit,
+            hasMore: (page * limit) < total
+        });
+
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: error.message });
@@ -55,22 +104,37 @@ const getCustomerOrder = async (req, res) => {
 //get seller order by Id 
 const getSellerOrder = async (req, res) => {
     const selId = req.user.id;
+    const filter = req.query.filter;
+    const page = parseInt(req.query.page || req.query.p || 1, 10);
+    const limit = parseInt(req.query.limit || 5, 10);
+
     try {
-        const allOrder = await orderModel.find()
+        const sellerProducts = await productModel.find({ sellerID: selId }).select('_id');
+        const sellerProductIds = sellerProducts.map(p => p._id);
+
+        const query = { productID: { $in: sellerProductIds } };
+        if (filter && filter !== "" && filter !== "allOrders") {
+            query.status = filter;
+        }
+
+        const total = await orderModel.countDocuments(query);
+        const orders = await orderModel.find(query)
             .populate({
                 path: 'productID',
-                //match: { sellerID: selId },
-                select: 'productName sellingPrice sellerID image'
+                select: 'productName sellerID image'
             })
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit);
 
-            .populate({
-                path: 'customerID',
-                select: 'firstName lastName contact'
-            }).sort({ createdAt: -1 })
+        res.status(200).json({
+            orders,
+            total,
+            page,
+            limit,
+            hasMore: (page * limit) < total
+        });
 
-        // const filteredOrders = allOrder.filter(order => order.productID !== null);
-        const filteredOrders = allOrder.filter(order => order.productID?.sellerID.toString() === selId.toString());
-        res.status(200).json(filteredOrders);
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: error.message });
@@ -96,8 +160,14 @@ const getOrderByID = async (req, res) => {
 //patch order details if order status Cancelled increase quantity
 const updateSomeOrderData = async (req, res) => {
     const { ordId } = req.params;
-    const { status, trackingNo, sellerNote } = req.body;
+    const { status, trackingNo, sellerNote, delivaryCode } = req.body;
     try {
+        if (delivaryCode) {
+            const verifyOrder = await orderModel.findOne({ _id: ordId, deliveryCode: delivaryCode })
+            if (!verifyOrder) return res.status(404).json({ message: "Order not found or invalid delivery code" });
+            const updateStatus = await orderModel.findByIdAndUpdate(ordId, { $set: { status: "Delivered" } }, { new: true });
+            return res.status(200).json(updateStatus);
+        }
         const order = await orderModel.findById(ordId)
         if (!order) return res.status(404).json({ message: "Order not found" });
 
@@ -107,7 +177,7 @@ const updateSomeOrderData = async (req, res) => {
             //increase the stock when status cancelled or returend
             await productModel.findByIdAndUpdate(order.productID,
                 {
-                    $inc: { productStock: order.quantity }
+                    $inc: { productStock: order.quantity, soldCount: -order.quantity }
                 });
         }
         if (status !== "Cancelled" && order.status === "Cancelled" ||
@@ -115,7 +185,7 @@ const updateSomeOrderData = async (req, res) => {
             //reduce the stock when status cancelled to not cancelles or returend to not redurend
             await productModel.findByIdAndUpdate(order.productID,
                 {
-                    $inc: { productStock: -order.quantity }
+                    $inc: { productStock: -order.quantity, soldCount: order.quantity }
                 });
         }
 
@@ -130,4 +200,20 @@ const updateSomeOrderData = async (req, res) => {
 
 }
 
-export { postOrder, updateSomeOrderData, getOrderByID, getCustomerOrder, getSellerOrder }
+const calculateOrder = async (req, res) => {
+    try {
+        const quantity = parseInt(req.body.quantity, 10);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+            return res.status(400).json({ message: "Invalid quantity" });
+        }
+
+        const product = await productModel.findById(req.body.productID);
+        if (!product) return res.status(404).json({ message: "Product not found" });
+
+        res.status(200).json(calculateTotals(product, quantity));
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
+export { postOrder, updateSomeOrderData, getOrderByID, getCustomerOrder, getSellerOrder, calculateOrder }

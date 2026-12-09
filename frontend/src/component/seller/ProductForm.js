@@ -1,0 +1,474 @@
+import { useEffect, useState } from "react";
+
+export default function ProductForm({
+    formData,
+    oparator,
+    selectedProduct,
+    goBack,
+    fetchAiDescription,
+    aiDescriptionText,
+    isSubmitting = false
+}) {
+    const [isAiLoading, setIsAiLoading] = useState(false);
+    const [formValue, setFormValue] = useState({
+        productName: "",
+        productDescription: "",
+        productStock: 1,
+        sellingPrice: "",
+        category: "",
+        courierService: "",
+        productWeight: "",
+        image: ""
+    });
+
+    const EMPTY_FORM = {
+        productName: "",
+        productDescription: "",
+        productStock: 1,
+        sellingPrice: "",
+        category: "",
+        courierService: "",
+        productWeight: "",
+        image: ""
+    };
+
+    const COURIER_OPTIONS = [
+        { value: "SL Post Courier", label: "SL Post Courier (COD)" },
+        // { value: "Pronto", label: "Pronto (COD)" },
+    ];
+
+    useEffect(() => {
+        if (selectedProduct && Object.keys(selectedProduct).length > 0) {
+            setFormValue({
+                productName: selectedProduct.productName || "",
+                productDescription: selectedProduct.productDescription || "",
+                productStock: selectedProduct.productStock ?? 1,
+                sellingPrice: selectedProduct.sellingPrice || "",
+                category: selectedProduct.category || "",
+                courierService: selectedProduct.courierService || "",
+                productWeight: selectedProduct.productWeight || "",
+                image: selectedProduct.image || ""
+            });
+        } else {
+            setFormValue(EMPTY_FORM);
+        }
+    }, [selectedProduct]);
+
+    useEffect(() => {
+        if (aiDescriptionText) {
+            if (aiDescriptionText !== "error") {
+                setFormValue(prev => ({ ...prev, productDescription: aiDescriptionText }));
+            }
+            setIsAiLoading(false);
+        }
+    }, [aiDescriptionText]);
+
+    const isFormValid =
+        Boolean(formValue.productName?.trim()) &&
+        Boolean(formValue.productDescription?.trim()) &&
+        formValue.productStock !== "" &&
+        Number(formValue.productStock) >= 0 &&
+        Number(formValue.sellingPrice) > 0 &&
+        Boolean(formValue.image) &&
+        Boolean(formValue.category) &&
+        (!formValue.courierService || (formValue.courierService !== "" && Number(formValue.productWeight) > 0));
+
+    const eventChange = (e) => {
+        const { name, value } = e.target;
+        setFormValue(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleFreeDeliveryToggle = (e) => {
+        if (e.target.checked) {
+            setFormValue(prev => ({ ...prev, courierService: "", productWeight: "" }));
+        } else {
+            setFormValue(prev => ({ ...prev, courierService: COURIER_OPTIONS[0].value }));
+        }
+    };
+
+    const handleSubmit = (e) => {
+        if (e) e.preventDefault();
+        if (!isFormValid || isSubmitting) return;
+
+        formData(formValue);
+    };
+
+    const isEditMode = oparator === "edit-prd";
+
+    return (
+        <div
+            className="container-fluid py-3 py-md-4 px-2 px-md-3"
+            style={{ backgroundColor: "#f8f9fa", minHeight: "100vh", paddingBottom: "90px" }}
+        >
+            <div className="container" style={{ maxWidth: "900px" }}>
+
+                {/* Back button & Page title */}
+                <div className="d-flex align-items-center justify-content-between mb-3 px-1">
+                    <button
+                        onClick={goBack}
+                        type="button"
+                        className="btn btn-sm btn-link text-decoration-none text-dark p-0 d-inline-flex align-items-center gap-1"
+                    >
+                        <i className="fi fi-rr-arrow-left"></i>
+                        <span className="fw-semibold small">Back to dashboard</span>
+                    </button>
+
+                    <span className="badge rounded-pill bg-dark text-white px-3 py-2 small fw-normal">
+                        {isEditMode ? "Editing Product" : "New Listing"}
+                    </span>
+                </div>
+
+                <div className="card border-0 rounded-4 shadow-sm overflow-hidden bg-white mb-4">
+                    {/* Header */}
+                    <div className="p-4 p-md-5 text-white" style={{ backgroundColor: "#171717" }}>
+                        <div className="d-flex align-items-center gap-3">
+                            <div
+                                className="rounded-3 d-flex align-items-center justify-content-center bg-white text-dark flex-shrink-0"
+                                style={{ width: "48px", height: "48px" }}
+                            >
+                                <i className={`fi ${isEditMode ? "fi-rr-edit" : "fi-rr-box-open"} fs-4`}></i>
+                            </div>
+                            <div>
+                                <h4 className="fw-bold mb-1">
+                                    {isEditMode ? "Update Product Listing" : "Add New Product"}
+                                </h4>
+                                <p className="small text-white-50 mb-0">
+                                    {isEditMode
+                                        ? "Make changes to your item and keep your inventory up to date."
+                                        : "Publish your product to thousands of shoppers on Rapid Mart."}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="card-body p-3 p-md-4 p-lg-5">
+                        <form onSubmit={handleSubmit}>
+
+                            {/* Section 1: Product Image */}
+                            <div className="mb-4 pb-4 border-bottom">
+                                <div className="d-flex align-items-center gap-2 mb-3">
+                                    <i className="fi fi-rr-picture text-dark fs-5"></i>
+                                    <div>
+                                        <h6 className="fw-bold text-dark mb-0">Product Image <span className="text-danger">*</span></h6>
+                                        <small className="text-secondary">A clear square photo increases customer trust and sales</small>
+                                    </div>
+                                </div>
+
+                                <div className="p-3 p-md-4 rounded-4 bg-light border">
+                                    <div className="row g-3 align-items-center">
+                                        <div className="col-12 col-sm-auto text-center">
+                                            <div
+                                                className="rounded-3 border bg-white overflow-hidden mx-auto d-flex align-items-center justify-content-center position-relative"
+                                                style={{ width: "130px", height: "130px" }}
+                                            >
+                                                {formValue.image instanceof File ? (
+                                                    <img
+                                                        src={URL.createObjectURL(formValue.image)}
+                                                        alt="Preview"
+                                                        className="w-100 h-100 object-fit-cover"
+                                                    />
+                                                ) : formValue.image ? (
+                                                    <img
+                                                        src={formValue.image}
+                                                        alt="Preview"
+                                                        className="w-100 h-100 object-fit-cover"
+                                                    />
+                                                ) : (
+                                                    <div className="text-center text-muted p-2">
+                                                        <i className="fi fi-rr-cloud-upload fs-2 d-block mb-1 text-secondary"></i>
+                                                        <span className="small d-block text-secondary" style={{ fontSize: "0.75rem" }}>
+                                                            No Image
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="col-12 col-sm">
+                                            <label className="form-label small fw-semibold text-dark">
+                                                Select image file (JPG, PNG, WebP)
+                                            </label>
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                className="form-control bg-white py-2"
+                                                onChange={(e) => {
+                                                    if (e.target.files && e.target.files[0]) {
+                                                        setFormValue(prev => ({
+                                                            ...prev,
+                                                            image: e.target.files[0]
+                                                        }));
+                                                    }
+                                                }}
+                                            />
+                                            <small className="text-secondary d-block mt-2">
+                                                Tip: Recommended 800×800 px square image on a neutral background.
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section 2: Basic Information */}
+                            <div className="mb-4 pb-4 border-bottom">
+                                <div className="d-flex align-items-center gap-2 mb-3">
+                                    <i className="fi fi-rr-info text-dark fs-5"></i>
+                                    <div>
+                                        <h6 className="fw-bold text-dark mb-0">Product Details</h6>
+                                        <small className="text-secondary">Name, category, and descriptive details</small>
+                                    </div>
+                                </div>
+
+                                <div className="row g-3">
+                                    {/* Product Name */}
+                                    <div className="col-12 col-md-7">
+                                        <label className="form-label small fw-semibold text-dark">
+                                            Product Name <span className="text-danger">*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="productName"
+                                            className="form-control py-2"
+                                            placeholder="e.g. Wireless Noise-Cancelling Headphones"
+                                            value={formValue.productName}
+                                            onChange={eventChange}
+                                            required
+                                        />
+                                    </div>
+
+                                    {/* Category */}
+                                    <div className="col-12 col-md-5">
+                                        <label className="form-label small fw-semibold text-dark">
+                                            Category <span className="text-danger">*</span>
+                                        </label>
+                                        <select
+                                            name="category"
+                                            className="form-select py-2"
+                                            value={formValue.category}
+                                            onChange={eventChange}
+                                            required
+                                        >
+                                            <option value="" disabled>-- Select Category --</option>
+                                            <option value="electronics">Electronics</option>
+                                            <option value="fashion-apparel">Fashion &amp; Apparel</option>
+                                            <option value="home-living">Home &amp; Living</option>
+                                            <option value="beauty-personal-care">Beauty &amp; Personal Care</option>
+                                            <option value="sports-fitness">Sports &amp; Fitness</option>
+                                            <option value="books-stationery">Books &amp; Stationery</option>
+                                            <option value="groceries">Groceries</option>
+                                        </select>
+                                    </div>
+
+                                    {/* Product Description & AI Generator */}
+                                    <div className="col-12">
+                                        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
+                                            <label className="form-label small fw-semibold text-dark mb-0">
+                                                Description <span className="text-danger">*</span>
+                                            </label>
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-dark rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-sm"
+                                                disabled={!formValue.productName.trim() || isAiLoading}
+                                                onClick={() => {
+                                                    setIsAiLoading(true);
+                                                    fetchAiDescription(formValue.productName);
+                                                }}
+                                                title="Generate high-converting description using AI"
+                                            >
+                                                {isAiLoading ? (
+                                                    <>
+                                                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        <span style={{ fontSize: "0.8rem" }}>Generating...</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <i className="fi fi-rr-magic-wand" style={{ fontSize: "0.85rem" }}></i>
+                                                        <span style={{ fontSize: "0.8rem" }}>Generate with AI</span>
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+
+                                        <textarea
+                                            name="productDescription"
+                                            className="form-control py-2"
+                                            rows="4"
+                                            placeholder="Highlight key features, material, technical specs, dimensions, or usage..."
+                                            value={formValue.productDescription}
+                                            onChange={eventChange}
+                                            required
+                                        ></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section 3: Pricing and Inventory */}
+                            <div className="mb-4 pb-4 border-bottom">
+                                <div className="d-flex align-items-center gap-2 mb-3">
+                                    <i className="fi fi-rr-shopping-bag text-dark fs-5"></i>
+                                    <div>
+                                        <h6 className="fw-bold text-dark mb-0">Pricing &amp; Inventory</h6>
+                                        <small className="text-secondary">Set retail selling price and inventory count</small>
+                                    </div>
+                                </div>
+
+                                <div className="row g-3">
+                                    <div className="col-12 col-sm-6">
+                                        <label className="form-label small fw-semibold text-dark">
+                                            Selling Price (LKR) <span className="text-danger">*</span>
+                                        </label>
+                                        <div className="input-group">
+                                            <span className="input-group-text bg-light fw-bold text-dark">LKR</span>
+                                            <input
+                                                type="number"
+                                                name="sellingPrice"
+                                                className="form-control py-2"
+                                                min="1"
+                                                step="any"
+                                                placeholder="e.g. 2500"
+                                                value={formValue.sellingPrice}
+                                                onChange={eventChange}
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="col-12 col-sm-6">
+                                        <label className="form-label small fw-semibold text-dark">
+                                            Available Stock <span className="text-danger">*</span>
+                                        </label>
+                                        <div className="input-group">
+                                            <span className="input-group-text bg-light">
+                                                <i className="fi fi-rr-box text-secondary"></i>
+                                            </span>
+                                            <input
+                                                type="number"
+                                                name="productStock"
+                                                className="form-control py-2"
+                                                min="0"
+                                                placeholder="e.g. 25"
+                                                value={formValue.productStock}
+                                                onChange={eventChange}
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Section 4: Shipping & Delivery */}
+                            <div className="mb-4">
+                                <div className="d-flex align-items-center gap-2 mb-3">
+                                    <i className="fi fi-rr-truck-side text-dark fs-5"></i>
+                                    <div>
+                                        <h6 className="fw-bold text-dark mb-0">Delivery Method</h6>
+                                        <small className="text-secondary">Select free delivery or courier shipping option</small>
+                                    </div>
+                                </div>
+
+                                <div className="p-3 p-md-4 rounded-4 bg-light border">
+                                    <div className="form-check form-switch mb-3 ps-5">
+                                        <input
+                                            className="form-check-input"
+                                            type="checkbox"
+                                            role="switch"
+                                            id="freeDeliverySwitch"
+                                            checked={formValue.courierService === ""}
+                                            onChange={handleFreeDeliveryToggle}
+                                        />
+                                        <label className="form-check-label fw-semibold text-dark" htmlFor="freeDeliverySwitch">
+                                            Offer Free Delivery to Customers
+                                        </label>
+                                        <small className="d-block text-secondary">
+                                            Customer pays 0 for delivery. Recommended for higher conversion.
+                                        </small>
+                                    </div>
+
+                                    {formValue.courierService !== "" && (
+                                        <div className="row g-3 pt-3 border-top">
+                                            <div className="col-12 col-md-6">
+                                                <label className="form-label small fw-semibold text-dark">
+                                                    Courier Service <span className="text-danger">*</span>
+                                                </label>
+                                                <select
+                                                    name="courierService"
+                                                    className="form-select py-2 bg-white"
+                                                    value={formValue.courierService}
+                                                    onChange={eventChange}
+                                                >
+                                                    {COURIER_OPTIONS.map(opt => (
+                                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            <div className="col-12 col-md-6">
+                                                <label className="form-label small fw-semibold text-dark">
+                                                    Product Weight (grams) <span className="text-danger">*</span>
+                                                </label>
+                                                <div className="input-group">
+                                                    <input
+                                                        type="number"
+                                                        name="productWeight"
+                                                        className="form-control py-2 bg-white"
+                                                        min="1"
+                                                        placeholder="e.g. 500"
+                                                        value={formValue.productWeight}
+                                                        onChange={eventChange}
+                                                    />
+                                                    <span className="input-group-text bg-white">g</span>
+                                                </div>
+                                                <small className="text-secondary d-block mt-1">
+                                                    Package weight used to calculate courier COD rates.
+                                                </small>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Submit & Actions */}
+                            <div className="d-flex flex-column flex-sm-row align-items-stretch gap-2 pt-3 border-top">
+                                <button
+                                    type="submit"
+                                    className="btn btn-dark btn-lg rounded-3 py-3 fw-bold flex-grow-1 shadow-sm d-inline-flex align-items-center justify-content-center gap-2"
+                                    disabled={!isFormValid || isSubmitting}
+                                >
+                                    {isSubmitting ? (
+                                        <>
+                                            <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                            <span>{isEditMode ? "Updating Product..." : "Publishing Product..."}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <i className={`fi ${isEditMode ? "fi-rr-disk" : "fi-rr-plus"}`}></i>
+                                            <span>{isEditMode ? "Update Product Details" : "Publish Product Listing"}</span>
+                                        </>
+                                    )}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-dark btn-lg rounded-3 px-4 py-3 fw-semibold"
+                                    onClick={goBack}
+                                    disabled={isSubmitting}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+
+                            {!isFormValid && (
+                                <p className="text-secondary text-center small mt-2 mb-0" style={{ fontSize: "0.8rem" }}>
+                                    Fill all required fields (photo, name, category, description, price &amp; stock) to publish.
+                                </p>
+                            )}
+
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    );
+}

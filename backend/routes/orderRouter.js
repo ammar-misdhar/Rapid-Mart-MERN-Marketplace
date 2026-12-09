@@ -1,5 +1,5 @@
 import express from 'express'
-import { getCustomerOrder, getOrderByID, getSellerOrder, postOrder, updateSomeOrderData } from '../controllers/orderController.js';
+import { calculateOrder, getCustomerOrder, getOrderByID, getSellerOrder, postOrder, updateSomeOrderData } from '../controllers/orderController.js';
 import protect from '../middleware/authMiddleware.js';
 
 
@@ -7,6 +7,8 @@ const orderRouter = express.Router();
 
 //post new order
 orderRouter.post('/order', protect("customer"), postOrder);
+//calculate delivaery charge
+orderRouter.post("/order/calculate", calculateOrder);
 //get customer order by id token
 orderRouter.get('/order/customer', protect("customer"), getCustomerOrder);
 //get seller order by Id
