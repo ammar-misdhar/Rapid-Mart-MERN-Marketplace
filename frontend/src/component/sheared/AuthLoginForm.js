@@ -1,9 +1,20 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 export default function AuthLoginForm({ role, loginData, signUp, isSigningIn = false }) {
+    const apiUrl = process.env.REACT_APP_API_URL;
+    const [searchParams] = useSearchParams();
+    const redirectTo = searchParams.get("redirectTo") || "";
+    const oauthError = searchParams.get("oauthError") || "";
+
     const [formData, setFormData] = useState({ email: "", password: "" });
     const [showPassword, setShowPassword] = useState(false);
+
+    // Redirect browser to backend Google OAuth 2.0 flow
+    const handleGoogleLogin = () => {
+        const redirectQuery = redirectTo ? `&redirectTo=${encodeURIComponent(redirectTo)}` : "";
+        window.location.href = `${apiUrl}/api/auth/google?role=${role}${redirectQuery}`;
+    };
 
     const eventChange = (e) => {
         const { name, value } = e.target;
@@ -128,6 +139,13 @@ export default function AuthLoginForm({ role, loginData, signUp, isSigningIn = f
 
                             {/* Form Body */}
                             <div className="card-body p-4 p-md-5 pt-0">
+                                {oauthError && (
+                                    <div className="alert alert-danger py-2 small text-center mb-3" role="alert">
+                                        {oauthError === "not_configured"
+                                            ? "Google sign-in is not configured yet on the server."
+                                            : "Google sign-in could not be completed. Please try again."}
+                                    </div>
+                                )}
                                 <form onSubmit={eventSubmit}>
 
                                     {/* Email Field */}
@@ -205,6 +223,26 @@ export default function AuthLoginForm({ role, loginData, signUp, isSigningIn = f
                                                 <i className="fi fi-rr-arrow-right"></i>
                                             </>
                                         )}
+                                    </button>
+
+                                    {/* Divider */}
+                                    <div className="d-flex align-items-center my-3">
+                                        <hr className="flex-grow-1 text-muted" />
+                                        <span className="px-2 small text-muted">or</span>
+                                        <hr className="flex-grow-1 text-muted" />
+                                    </div>
+
+                                    {/* Google OAuth 2.0 Button */}
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary w-100 rounded-3 py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2 bg-white text-dark"
+                                        onClick={handleGoogleLogin}
+                                        disabled={isSigningIn}
+                                    >
+                                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z" />
+                                        </svg>
+                                        <span>Continue with Google</span>
                                     </button>
 
                                     {/* Register Link */}

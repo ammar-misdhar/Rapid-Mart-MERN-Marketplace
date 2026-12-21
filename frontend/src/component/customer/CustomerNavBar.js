@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom"
 import { UserContext } from "../../context/UserContext";
-import { useContext} from "react";
+import { useContext } from "react";
 
 
 export default function CustomerNavbar() {
@@ -8,7 +8,7 @@ export default function CustomerNavbar() {
     // const apiUrl = 'http://localhost:8000';
 
     // Read user and role from UserContext (populated via HttpOnly cookie session)
-    const { userData, userRole: role} = useContext(UserContext);
+    const { userData, userRole: role } = useContext(UserContext);
     const location = useLocation();
     const activeTab = location.pathname.split('/')[1];
 
@@ -141,28 +141,30 @@ export default function CustomerNavbar() {
             </nav>
 
             {/* Mobile Bottom Navigation Bar (Visible only on small screens) */}
-            <div className="d-md-none fixed-bottom bg-white border-top shadow-lg py-2 px-3 z-3">
-                <div className="d-flex justify-content-around align-items-center">
+            <div className="d-md-none fixed-bottom d-flex justify-content-center pb-3 z-3 pe-none">
+                <nav className="d-flex gap-1 p-1 bg-white border rounded-pill shadow pe-auto">
 
                     {/* Discover Button */}
                     <button
-                        className={`btn btn-link text-decoration-none p-0 d-flex flex-column align-items-center ${activeTab === "shop" ? "text-danger" : "text-dark"}`}
+                        type="button"
+                        className={`btn btn-sm rounded-pill border-0 px-4 py-1 d-flex flex-column align-items-center ${activeTab === "shop" ? "btn-dark" : "btn-light bg-white"}`}
                         onClick={goToHome}
                     >
-                        <i className="fi fi-rr-home fs-5 mb-0"></i>
-                        <small className="fw-semibold">Discover</small>
+                        <i className="fi fi-rr-home fs-6"></i>
+                        <small className="fw-semibold lh-sm">Discover</small>
                     </button>
 
                     {/* Track Orders Button */}
                     <button
-                        className={`btn btn-link text-decoration-none p-0 d-flex flex-column align-items-center ${activeTab === "treck-order" ? "text-danger" : "text-dark"}`}
+                        type="button"
+                        className={`btn btn-sm rounded-pill border-0 px-4 py-1 d-flex flex-column align-items-center ${activeTab === "treck-order" ? "btn-dark" : "btn-light bg-white"}`}
                         onClick={trckOrder}
                     >
-                        <i className="fi fi-rr-box-alt fs-5 mb-0"></i>
-                        <small className="fw-semibold">Track Orders</small>
+                        <i className="fi fi-rr-box-alt fs-6"></i>
+                        <small className="fw-semibold lh-sm">Track Orders</small>
                     </button>
 
-                </div>
+                </nav>
             </div>
 
             {/* 1. Slim E-Commerce Announcement Strip */}

@@ -8,7 +8,7 @@ export default function SellerNavBar() {
     // const [sellerData, setSellerData] = useState({});
 
     // Read user and role from UserContext (populated via HttpOnly cookie session)
-    const { userData, userRole: role} = useContext(UserContext);
+    const { userData, userRole: role } = useContext(UserContext);
     const location = useLocation();
     const activeTab = location.pathname.split('/')[1]
 
@@ -54,20 +54,21 @@ export default function SellerNavBar() {
     return (
         <>
             {/* Top Navbar */}
-            <nav className="navbar navbar-light bg-white px-3 py-2 border-bottom sticky-top shadow-sm">
-                <div className="container-fluid d-flex align-items-center justify-content-between">
+            <nav className="navbar navbar-light bg-white px-2 px-md-3 py-2 border-bottom sticky-top shadow-sm">
+                <div className="container-fluid d-flex flex-nowrap align-items-center justify-content-between gap-2">
                     {/* Left Side: Logo & Brand Titles */}
-                    <div className="d-flex align-items-center">
+                    <div className="d-flex align-items-center overflow-hidden">
                         <img
                             src="../../logo.ico"
                             width="36px"
                             height="36px"
                             alt="Rapid Mart"
+                            className="flex-shrink-0"
                             style={{ cursor: 'pointer' }}
                             onClick={goToHome}
                         />
                         <span
-                            className="navbar-brand mb-0 fs-4 d-none d-md-block text-secondary ms-2 user-select-none"
+                            className="navbar-brand mb-0 fs-4 d-none d-lg-block text-secondary ms-2 user-select-none"
                             style={{
                                 cursor: 'pointer',
                                 fontFamily: "'Pacifico', cursive"
@@ -76,13 +77,16 @@ export default function SellerNavBar() {
                         >
                             Rapid Mart Marketplace
                         </span>
-                        <span className="mb-0 fs-5 ps-2 border-start ms-2 text-secondary d-none d-md-block user-select-none">
+                        <span
+                            className="mb-0 ps-2 border-start ms-2 text-secondary text-truncate user-select-none"
+                            style={{ fontSize: "clamp(1rem, 2.6vw, 1.25rem)" }}
+                        >
                             Seller Center
                         </span>
                     </div>
 
                     {/* Right Side Desktop Actions (Hidden on Mobile) */}
-                    <div className="d-flex align-items-center gap-2">
+                    <div className="d-flex align-items-center gap-2 flex-shrink-0">
                         {/* Action Buttons (Desktop Only) */}
                         <button
                             className={`btn btn-sm d-none d-md-inline-flex align-items-center gap-2 rounded-pill px-3 py-2 fw-semibold ${activeTab === "view-order"
@@ -110,7 +114,7 @@ export default function SellerNavBar() {
 
                         {userData != null && role === "seller" ? (
                             <button
-                                className="btn p-0 border-0 bg-transparent d-flex align-items-center shadow-none ms-2"
+                                className="btn p-0 border-0 bg-transparent d-flex align-items-center shadow-none ms-md-2"
                                 type="button"
                                 onClick={sellerProfile}
                                 aria-label="Open profile"
@@ -152,23 +156,40 @@ export default function SellerNavBar() {
             </nav>
 
             {/* Mobile Bottom Navigation Bar */}
-            <div className="d-md-none fixed-bottom bg-white border-top shadow-lg py-2 px-3 z-3">
-                <div className="d-flex justify-content-around align-items-center">
-                    <button className={`btn btn-link text-decoration-none p-0 d-flex flex-column align-items-center ${activeTab === "dashboard" ? "text-danger" : "text-dark"}`} onClick={goToHome}>
-                        <i className="fi fi-rr-home fs-5 mb-0"></i>
-                        <small className=" fw-semibold">Dashboard</small>
+            <div className="d-md-none fixed-bottom d-flex justify-content-center pb-3 z-3 pe-none">
+                <nav className="d-flex gap-1 p-1 bg-white border rounded-pill shadow pe-auto">
+
+                    {/* Dashboard Button */}
+                    <button
+                        type="button"
+                        className={`btn btn-sm rounded-pill border-0 px-3 py-1 d-flex flex-column align-items-center ${activeTab === "dashboard" ? "btn-dark" : "btn-light bg-white"}`}
+                        onClick={goToHome}
+                    >
+                        <i className="fi fi-rr-home fs-6"></i>
+                        <small className="fw-semibold lh-sm">Dashboard</small>
                     </button>
 
-                    <button className={`btn btn-link text-decoration-none p-0 d-flex flex-column align-items-center ${activeTab === "view-order" ? "text-danger" : "text-dark"}`} onClick={trckOrder}>
-                        <i className="fi fi-rr-shopping-bag fs-5 mb-0"></i>
-                        <small className="fw-semibold">My Orders</small>
+                    {/* My Orders Button */}
+                    <button
+                        type="button"
+                        className={`btn btn-sm rounded-pill border-0 px-3 py-1 d-flex flex-column align-items-center ${activeTab === "view-order" ? "btn-dark" : "btn-light bg-white"}`}
+                        onClick={trckOrder}
+                    >
+                        <i className="fi fi-rr-shopping-bag fs-6"></i>
+                        <small className="fw-semibold lh-sm">My Orders</small>
                     </button>
 
-                    <button className={`btn btn-link text-decoration-none p-0 d-flex flex-column align-items-center ${location.pathname.split('/')[2] === "add-prd" ? "text-danger" : "text-dark"}`} onClick={manageProduct}>
-                        <i className="fi fi-rr-plus fs-5 mb-0"></i>
-                        <small className="fw-semibold">Add Product</small>
+                    {/* Add Product Button */}
+                    <button
+                        type="button"
+                        className={`btn btn-sm rounded-pill border-0 px-3 py-1 d-flex flex-column align-items-center ${location.pathname.split('/')[2] === "add-prd" ? "btn-dark" : "btn-light bg-white"}`}
+                        onClick={manageProduct}
+                    >
+                        <i className="fi fi-rr-plus fs-6"></i>
+                        <small className="fw-semibold lh-sm">Add Product</small>
                     </button>
-                </div>
+
+                </nav>
             </div>
         </>
     );

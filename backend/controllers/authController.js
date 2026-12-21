@@ -94,7 +94,8 @@ const customerLogin = async (req, res) => {
             return res.status(400).json({ message: "Email and password are required" });
         }
         const customer = await customerModel.findOne({ email });
-        if (!customer) {
+        // Guard against missing password for Google-only accounts
+        if (!customer || !customer.password) {
             return res.status(401).json({ message: "Invalid email or password" });
         }
         const isMatch = await bcrypt.compare(password, customer.password);
@@ -129,7 +130,8 @@ const sellerLogin = async (req, res) => {
             return res.status(400).json({ message: "Email and password are required" });
         }
         const seller = await sellerModel.findOne({ email });
-        if (!seller) {
+        // Guard against missing password for Google-only accounts
+        if (!seller || !seller.password) {
             return res.status(401).json({ message: "Invalid email or password" });
         }
         const isMatch = await bcrypt.compare(password, seller.password);
@@ -318,6 +320,127 @@ const revokeOtherSessions = async (req, res) => {
     }
 };
 
+// Step 1 of Google OAuth 2.0: Redirect browser to Google Consent Screen
+const googleAuthStart = (req, res) => {
+    const role = req.query.role === "seller" ? "seller" : "customer";
+    const redirectTo = typeof req.query.redirectTo === "string" ? req.query.redirectTo : "";
+    const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+
+    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CALLBACK_URL) {
+        const loginPath = role === "seller" ? "/seller-login" : "/customer-login";
+        return res.redirect(`${frontendUrl}${loginPath}?oauthError=not_configured`);
+    }
+
+    // Carry role and optional redirect path safely through OAuth state
+    const state = Buffer.from(JSON.stringify({ role, redirectTo })).toString("base64url");
+
+    const params = new URLSearchParams({
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        redirect_uri: process.env.GOOGLE_CALLBACK_URL,
+        response_type: "code",
+        scope: "openid email profile",
+        state,
+        prompt: "select_account"
+    });
+    
+    return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+};
+
+// Step 2 of Google OAuth 2.0: Exchange code, find/create user, set HttpOnly cookies, and redirect
+const googleAuthCallback = async (req, res) => {
+    const { code, state, error } = req.query;
+    const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").split(",")[0].trim();
+
+    let role = "customer";
+    let redirectTo = "";
+    try {
+        if (state) {
+            const parsed = JSON.parse(Buffer.from(state, "base64url").toString("utf8"));
+            if (parsed.role === "seller") role = "seller";
+            if (typeof parsed.redirectTo === "string" && parsed.redirectTo.startsWith("/")) {
+                redirectTo = parsed.redirectTo;
+            } else if (typeof parsed.redirectTo === "string" && parsed.redirectTo) {
+                redirectTo = `/${parsed.redirectTo}`;
+            }
+        }
+    } catch {
+        // Fallback to default customer role if state is malformed
+    }
+
+    const loginPath = role === "seller" ? "/seller-login" : "/customer-login";
+
+    if (error || !code) {
+        return res.redirect(`${frontendUrl}${loginPath}?oauthError=cancelled`);
+    }
+
+    try {
+        // 1. Exchange authorization code for Google access token
+        const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+                code,
+                client_id: process.env.GOOGLE_CLIENT_ID,
+                client_secret: process.env.GOOGLE_CLIENT_SECRET,
+                redirect_uri: process.env.GOOGLE_CALLBACK_URL,
+                grant_type: "authorization_code"
+            })
+        });
+
+        const tokenData = await tokenResponse.json();
+        if (!tokenResponse.ok || !tokenData.access_token) {
+            return res.redirect(`${frontendUrl}${loginPath}?oauthError=token_failed`);
+        }
+
+        // 2. Fetch verified user profile from Google
+        const profileResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+            headers: { Authorization: `Bearer ${tokenData.access_token}` }
+        });
+        const profile = await profileResponse.json();
+
+        if (!profileResponse.ok || !profile.email || !profile.email_verified) {
+            return res.redirect(`${frontendUrl}${loginPath}?oauthError=unverified_email`);
+        }
+
+        const Model = role === "seller" ? sellerModel : customerModel;
+
+        // 3. Find existing user by googleId or email, or create a new user
+        let user = await Model.findOne({
+            $or: [{ googleId: profile.sub }, { email: profile.email }]
+        });
+
+        if (user) {
+            // Link googleId if user previously registered with email & password
+            if (!user.googleId) {
+                user.googleId = profile.sub;
+                await user.save();
+            }
+        } else {
+            const firstName = profile.given_name || profile.name?.split(" ")[0] || "User";
+            const lastName = profile.family_name || profile.name?.split(" ").slice(1).join(" ") || "Account";
+            const userName = profile.name || profile.email.split("@")[0];
+
+            user = await Model.create({
+                userName,
+                firstName,
+                lastName,
+                email: profile.email,
+                googleId: profile.sub,
+                authProvider: "google"
+            });
+        }
+
+        // 4. Issue the same stateful MongoDB session + HttpOnly cookies used by password login
+        await createAuthSession(req, res, user._id, role);
+
+        const defaultTarget = role === "seller" ? "/dashboard" : "/shop";
+        return res.redirect(`${frontendUrl}${redirectTo || defaultTarget}`);
+    } catch (err) {
+        console.log("Google OAuth callback error:", err);
+        return res.redirect(`${frontendUrl}${loginPath}?oauthError=server_error`);
+    }
+};
+
 export {
     customerLogin,
     sellerLogin,
@@ -326,5 +449,7 @@ export {
     logout,
     getSessions,
     revokeSession,
-    revokeOtherSessions
+    revokeOtherSessions,
+    googleAuthStart,
+    googleAuthCallback
 };

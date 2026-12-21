@@ -7,7 +7,9 @@ import {
     logout,
     getSessions,
     revokeSession,
-    revokeOtherSessions
+    revokeOtherSessions,
+    googleAuthStart,
+    googleAuthCallback
 } from '../controllers/authController.js';
 import { protectAny } from '../middleware/authMiddleware.js';
 
@@ -16,6 +18,10 @@ const authRouter = express.Router();
 // Login endpoints (create DB session & set HttpOnly cookies)
 authRouter.post('/api/auth/customer', customerLogin);
 authRouter.post('/api/auth/seller', sellerLogin);
+
+// Google OAuth 2.0 login endpoints
+authRouter.get('/api/auth/google', googleAuthStart);
+authRouter.get('/api/auth/google/callback', googleAuthCallback);
 
 // Refresh expired 15m access cookie using 7d refresh cookie
 authRouter.post('/api/auth/refresh', refreshSession);
