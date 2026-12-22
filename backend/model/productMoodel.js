@@ -10,7 +10,15 @@ const productSchema = new mongoose.Schema({
     soldCount: { type: Number, default: 0 },
     courierService: { type: String },
     status: { type: Number, default: 0, required: true },
-    image: { type: String },
+    image: { type: String }, // Primary cover image (mirrors images[0] for backward compatibility)
+    images: {
+        type: [String],
+        default: [],
+        validate: {
+            validator: (arr) => arr.length <= 3,
+            message: "A product can have at most 3 images."
+        }
+    },
     sellerID: { type: mongoose.Schema.Types.ObjectId, ref: 'seller', required: true }
 }, { timestamps: true });
 

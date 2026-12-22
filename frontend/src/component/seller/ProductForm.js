@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+
+const MAX_IMAGES = 3;
 
 export default function ProductForm({
     formData,
@@ -18,7 +20,7 @@ export default function ProductForm({
         category: "",
         courierService: "",
         productWeight: "",
-        image: ""
+        images: []
     });
 
     const EMPTY_FORM = {
@@ -29,7 +31,7 @@ export default function ProductForm({
         category: "",
         courierService: "",
         productWeight: "",
-        image: ""
+        images: []
     };
 
     const COURIER_OPTIONS = [
@@ -39,6 +41,11 @@ export default function ProductForm({
 
     useEffect(() => {
         if (selectedProduct && Object.keys(selectedProduct).length > 0) {
+            // Support both new images[] array and legacy single image string
+            const initialImages = Array.isArray(selectedProduct.images) && selectedProduct.images.length > 0
+                ? selectedProduct.images.slice(0, MAX_IMAGES)
+                : (selectedProduct.image ? [selectedProduct.image] : []);
+
             setFormValue({
                 productName: selectedProduct.productName || "",
                 productDescription: selectedProduct.productDescription || "",
@@ -47,12 +54,28 @@ export default function ProductForm({
                 category: selectedProduct.category || "",
                 courierService: selectedProduct.courierService || "",
                 productWeight: selectedProduct.productWeight || "",
-                image: selectedProduct.image || ""
+                images: initialImages
             });
         } else {
             setFormValue(EMPTY_FORM);
         }
     }, [selectedProduct]);
+
+    // Build stable preview URLs for File objects and revoke them on cleanup
+    const imagePreviews = useMemo(() => {
+        return formValue.images.map((img) => ({
+            isFile: img instanceof File,
+            url: img instanceof File ? URL.createObjectURL(img) : img
+        }));
+    }, [formValue.images]);
+
+    useEffect(() => {
+        return () => {
+            imagePreviews.forEach((p) => {
+                if (p.isFile) URL.revokeObjectURL(p.url);
+            });
+        };
+    }, [imagePreviews]);
 
     useEffect(() => {
         if (aiDescriptionText) {
@@ -63,13 +86,45 @@ export default function ProductForm({
         }
     }, [aiDescriptionText]);
 
+    const handleImagesChange = (e) => {
+        const picked = Array.from(e.target.files || []);
+        if (picked.length === 0) return;
+        setFormValue((prev) => {
+            const remaining = MAX_IMAGES - prev.images.length;
+            if (remaining <= 0) return prev;
+            return {
+                ...prev,
+                images: [...prev.images, ...picked.slice(0, remaining)]
+            };
+        });
+        // Reset file input so selecting the same file again triggers onChange
+        e.target.value = "";
+    };
+
+    const handleRemoveImage = (index) => {
+        setFormValue((prev) => ({
+            ...prev,
+            images: prev.images.filter((_, i) => i !== index)
+        }));
+    };
+
+    const handleSetCover = (index) => {
+        if (index === 0) return;
+        setFormValue((prev) => {
+            const next = [...prev.images];
+            const [picked] = next.splice(index, 1);
+            next.unshift(picked);
+            return { ...prev, images: next };
+        });
+    };
+
     const isFormValid =
         Boolean(formValue.productName?.trim()) &&
         Boolean(formValue.productDescription?.trim()) &&
         formValue.productStock !== "" &&
         Number(formValue.productStock) >= 0 &&
         Number(formValue.sellingPrice) > 0 &&
-        Boolean(formValue.image) &&
+        formValue.images.length > 0 &&
         Boolean(formValue.category) &&
         (!formValue.courierService || (formValue.courierService !== "" && Number(formValue.productWeight) > 0));
 
@@ -144,68 +199,99 @@ export default function ProductForm({
                     <div className="card-body p-3 p-md-4 p-lg-5">
                         <form onSubmit={handleSubmit}>
 
-                            {/* Section 1: Product Image */}
+                            {/* Section 1: Product Images (Up to 3) */}
                             <div className="mb-4 pb-4 border-bottom">
-                                <div className="d-flex align-items-center gap-2 mb-3">
-                                    <i className="fi fi-rr-picture text-dark fs-5"></i>
-                                    <div>
-                                        <h6 className="fw-bold text-dark mb-0">Product Image <span className="text-danger">*</span></h6>
-                                        <small className="text-secondary">A clear square photo increases customer trust and sales</small>
-                                    </div>
-                                </div>
-
-                                <div className="p-3 p-md-4 rounded-4 bg-light border">
-                                    <div className="row g-3 align-items-center">
-                                        <div className="col-12 col-sm-auto text-center">
-                                            <div
-                                                className="rounded-3 border bg-white overflow-hidden mx-auto d-flex align-items-center justify-content-center position-relative"
-                                                style={{ width: "130px", height: "130px" }}
-                                            >
-                                                {formValue.image instanceof File ? (
-                                                    <img
-                                                        src={URL.createObjectURL(formValue.image)}
-                                                        alt="Preview"
-                                                        className="w-100 h-100 object-fit-cover"
-                                                    />
-                                                ) : formValue.image ? (
-                                                    <img
-                                                        src={formValue.image}
-                                                        alt="Preview"
-                                                        className="w-100 h-100 object-fit-cover"
-                                                    />
-                                                ) : (
-                                                    <div className="text-center text-muted p-2">
-                                                        <i className="fi fi-rr-cloud-upload fs-2 d-block mb-1 text-secondary"></i>
-                                                        <span className="small d-block text-secondary" style={{ fontSize: "0.75rem" }}>
-                                                            No Image
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <div className="col-12 col-sm">
-                                            <label className="form-label small fw-semibold text-dark">
-                                                Select image file (JPG, PNG, WebP)
-                                            </label>
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                className="form-control bg-white py-2"
-                                                onChange={(e) => {
-                                                    if (e.target.files && e.target.files[0]) {
-                                                        setFormValue(prev => ({
-                                                            ...prev,
-                                                            image: e.target.files[0]
-                                                        }));
-                                                    }
-                                                }}
-                                            />
-                                            <small className="text-secondary d-block mt-2">
-                                                Tip: Recommended 800×800 px square image on a neutral background.
+                                <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                                    <div className="d-flex align-items-center gap-2">
+                                        <i className="fi fi-rr-picture text-dark fs-5"></i>
+                                        <div>
+                                            <h6 className="fw-bold text-dark mb-0">
+                                                Product Images <span className="text-danger">*</span>
+                                            </h6>
+                                            <small className="text-secondary">
+                                                Upload 1 to {MAX_IMAGES} clear square photos. The first image is used as the cover.
                                             </small>
                                         </div>
                                     </div>
+                                    <span className="badge bg-light text-dark border rounded-pill px-3 py-1">
+                                        {formValue.images.length} / {MAX_IMAGES}
+                                    </span>
+                                </div>
+
+                                <div className="p-3 p-md-4 rounded-4 bg-light border">
+                                    <div className="row g-3">
+                                        {imagePreviews.map((preview, idx) => (
+                                            <div key={`${preview.url}-${idx}`} className="col-6 col-sm-4">
+                                                <div className="bg-white border rounded-3 overflow-hidden shadow-sm h-100 d-flex flex-column">
+                                                    <div className="position-relative" style={{ aspectRatio: "1 / 1" }}>
+                                                        <img
+                                                            src={preview.url}
+                                                            alt={`Product preview ${idx + 1}`}
+                                                            className="w-100 h-100 object-fit-cover"
+                                                        />
+                                                        {idx === 0 && (
+                                                            <span className="badge bg-dark text-white position-absolute top-0 start-0 m-2 rounded-pill px-2 py-1">
+                                                                Cover
+                                                            </span>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-sm btn-danger rounded-circle position-absolute top-0 end-0 m-2 p-0 d-flex align-items-center justify-content-center shadow-sm"
+                                                            style={{ width: "26px", height: "26px" }}
+                                                            onClick={() => handleRemoveImage(idx)}
+                                                            title="Remove image"
+                                                            aria-label={`Remove image ${idx + 1}`}
+                                                        >
+                                                            <i className="fi fi-rr-cross-small d-flex"></i>
+                                                        </button>
+                                                    </div>
+
+                                                    {idx !== 0 && (
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-sm btn-light border-0 border-top rounded-0 py-1 fw-semibold text-dark"
+                                                            style={{ fontSize: "0.75rem" }}
+                                                            onClick={() => handleSetCover(idx)}
+                                                        >
+                                                            Set as Cover
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+
+                                        {formValue.images.length < MAX_IMAGES && (
+                                            <div className="col-6 col-sm-4">
+                                                <label
+                                                    className="w-100 h-100 border border-2 rounded-3 bg-white d-flex flex-column align-items-center justify-content-center text-center p-3"
+                                                    style={{
+                                                        aspectRatio: "1 / 1",
+                                                        borderStyle: "dashed",
+                                                        cursor: "pointer"
+                                                    }}
+                                                >
+                                                    <i className="fi fi-rr-cloud-upload fs-2 text-secondary mb-1"></i>
+                                                    <span className="fw-semibold small text-dark">
+                                                        Add Photo
+                                                    </span>
+                                                    <small className="text-muted" style={{ fontSize: "0.72rem" }}>
+                                                        {MAX_IMAGES - formValue.images.length} remaining
+                                                    </small>
+                                                    <input
+                                                        type="file"
+                                                        accept="image/*"
+                                                        multiple
+                                                        className="d-none"
+                                                        onChange={handleImagesChange}
+                                                    />
+                                                </label>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <small className="text-secondary d-block mt-3 mb-0">
+                                        Tip: Recommended 800×800 px square JPG, PNG, or WebP images on a neutral background.
+                                    </small>
                                 </div>
                             </div>
 

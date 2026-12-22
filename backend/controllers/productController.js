@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import productModel from "../model/productMoodel.js";
 import { v2 as cloudinary } from "cloudinary";
 import { Readable } from 'stream';
-import { request } from "http";
 
 // Calling config() with no arguments forces Cloudinary to read process.env.CLOUDINARY_URL
 cloudinary.config();
@@ -26,12 +25,19 @@ const postNewProduct = async (req, res) => {
     const sellerID = req.user.id;
     const { productName, productDescription, productStock, costPrice, sellingPrice, category, courierService, productWeight } = req.body;
     try {
-        //const image = req.file.filename;//product image
-        if (!req.file) {
-            return res.status(400).json({ message: 'Product image is required.' });
+        const files = req.files || [];
+        if (files.length === 0) {
+            return res.status(400).json({ message: 'At least one product image is required.' });
+        }
+        if (files.length > 3) {
+            return res.status(400).json({ message: 'You can upload at most 3 product images.' });
         }
 
-        const cloudinaryResult = await uploadToCloudinary(req.file.buffer);
+        // Upload all selected images to Cloudinary concurrently
+        const uploadResults = await Promise.all(
+            files.map((file) => uploadToCloudinary(file.buffer))
+        );
+        const imageUrls = uploadResults.map((result) => result.secure_url);
 
         const newProduct = new productModel({
             productName,
@@ -43,8 +49,9 @@ const postNewProduct = async (req, res) => {
             status: 1,
             courierService: courierService,
             productWeight: productWeight ? Number(productWeight) : null,
-            //image,
-            image: cloudinaryResult.secure_url,
+            // Keep image as cover photo (images[0]) so existing cards/orders stay compatible
+            image: imageUrls[0],
+            images: imageUrls,
             sellerID: new mongoose.Types.ObjectId(sellerID)
         });
 
@@ -326,7 +333,7 @@ const getProductByID = async (req, res) => {
     const prdId = req.params.prdId;
     try {
         const product = await productModel.findById(prdId)
-            .select('productName productDescription productStock costPrice sellingPrice image category soldCount courierService productWeight')
+            .select('productName productDescription productStock costPrice sellingPrice image images category soldCount courierService productWeight')
         if (!product) return res.status(404).json("Product not found !");
         res.status(200).json(product)
     } catch (error) {
@@ -342,7 +349,7 @@ const getSellerProductByID = async (req, res) => {
             _id: req.params.prdId,
             sellerID: req.user.id,
             status: 1
-        }).select('productName productDescription productStock costPrice sellingPrice image category soldCount courierService productWeight');
+        }).select('productName productDescription productStock costPrice sellingPrice image images category soldCount courierService productWeight');
 
         if (!product) return res.status(404).json({ message: "Product not found" });
         res.status(200).json(product);
@@ -371,20 +378,84 @@ const updateProduct = async (req, res) => {
         sellerID: new mongoose.Types.ObjectId(sellerID)
     };
 
-    // If the user uploaded a new image, send memory buffer to Cloudinary
-    if (req.file) {
-        const cloudinaryResult = await uploadToCloudinary(req.file.buffer);
-        updateData.image = cloudinaryResult.secure_url;
-    }
-
     try {
-        const updateProduct = await productModel.findByIdAndUpdate(prdId, updateData, { new: true })
+        const existingProduct = await productModel.findOne({ _id: prdId, sellerID });
+        if (!existingProduct) return res.status(404).json("unable to update product");
 
-        if (!updateProduct) return res.status(404).json("unable to update product");
-        res.status(200).json(updateProduct);
+        // Current stored image URLs (supports legacy single-image products)
+        const currentStoredUrls = existingProduct.images && existingProduct.images.length > 0
+            ? existingProduct.images
+            : (existingProduct.image ? [existingProduct.image] : []);
+
+        const files = req.files || [];
+        let uploadedNewUrls = [];
+        if (files.length > 0) {
+            const uploadResults = await Promise.all(
+                files.map((file) => uploadToCloudinary(file.buffer))
+            );
+            uploadedNewUrls = uploadResults.map((result) => result.secure_url);
+        }
+
+        // Preserve exact slot order (including Cover at index 0) when imageOrder is sent
+        let finalImages = null;
+        if (req.body.imageOrder) {
+            try {
+                const parsedOrder = JSON.parse(req.body.imageOrder);
+                if (Array.isArray(parsedOrder)) {
+                    const resolved = [];
+                    for (const token of parsedOrder) {
+                        if (typeof token !== "string") continue;
+                        if (token.startsWith("url:")) {
+                            const url = token.slice(4);
+                            if (currentStoredUrls.includes(url)) {
+                                resolved.push(url);
+                            }
+                        } else if (token.startsWith("new:")) {
+                            const idx = parseInt(token.slice(4), 10);
+                            if (!Number.isNaN(idx) && uploadedNewUrls[idx]) {
+                                resolved.push(uploadedNewUrls[idx]);
+                            }
+                        }
+                    }
+                    finalImages = resolved;
+                }
+            } catch {
+                // Fall back to existingImages / appended uploads below
+            }
+        }
+
+        if (finalImages === null) {
+            let keptExisting = currentStoredUrls;
+            if (req.body.existingImages) {
+                try {
+                    const parsedExisting = JSON.parse(req.body.existingImages);
+                    if (Array.isArray(parsedExisting)) {
+                        keptExisting = parsedExisting.filter((url) => currentStoredUrls.includes(url));
+                    }
+                } catch {
+                    // Keep current stored URLs if JSON cannot be parsed
+                }
+            }
+            finalImages = [...keptExisting, ...uploadedNewUrls];
+        }
+
+        if (finalImages.length === 0) {
+            return res.status(400).json({ message: 'At least one product image is required.' });
+        }
+        if (finalImages.length > 3) {
+            return res.status(400).json({ message: 'A product can have at most 3 images.' });
+        }
+
+        updateData.images = finalImages;
+        updateData.image = finalImages[0]; // Sync cover image
+
+        const updatedProduct = await productModel.findByIdAndUpdate(prdId, updateData, { new: true });
+
+        if (!updatedProduct) return res.status(404).json("unable to update product");
+        res.status(200).json(updatedProduct);
     } catch (error) {
         console.log(error);
-        res.status(500).json({ message: error.message })
+        res.status(500).json({ message: error.message });
     }
 }
 

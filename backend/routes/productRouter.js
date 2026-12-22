@@ -5,8 +5,8 @@ import upload from '../middleware/upload.js';
 
 const productRouter = express.Router();
 
-//post new product seller
-productRouter.post('/product', protect("seller"), upload.single('image'), postNewProduct);
+//post new product seller (up to 3 images)
+productRouter.post('/product', protect("seller"), upload.array('images', 3), postNewProduct);
 //get all product customer
 productRouter.get('/products/customer', getAllProduct);
 // seller dashboard stats
@@ -21,8 +21,8 @@ productRouter.get('/products/seller', protect("seller"), getSellerProduct);
 productRouter.get('/seller/product/:prdId', protect("seller"), getSellerProductByID);
 //get product by id for product detail and checkout edit product form
 productRouter.get('/product/:prdId', getProductByID);
-//update product details seller
-productRouter.put('/product/:prdId', protect("seller"), upload.single('image'), updateProduct);
+//update product details seller (up to 3 images total)
+productRouter.put('/product/:prdId', protect("seller"), upload.array('images', 3), updateProduct);
 //update product stock when customer by
 productRouter.patch('/product/stock/:prdId', updateStock);
 //deactivate product

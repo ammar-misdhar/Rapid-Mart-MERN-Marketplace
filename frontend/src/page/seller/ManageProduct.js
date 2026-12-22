@@ -74,8 +74,24 @@ export default function ManageProduct() {
         data.append('courierService', e.courierService);
         data.append('productWeight', e.productWeight);
 
-        if (e.image && e.image instanceof File) {
-            data.append('image', e.image);
+        // Separate existing URLs and newly picked File objects, while preserving exact slot order
+        const existingImages = [];
+        const imageOrder = [];
+        let newFileIndex = 0;
+
+        (e.images || []).forEach((item) => {
+            if (item instanceof File) {
+                data.append('images', item);
+                imageOrder.push(`new:${newFileIndex++}`);
+            } else if (typeof item === 'string' && item) {
+                existingImages.push(item);
+                imageOrder.push(`url:${item}`);
+            }
+        });
+
+        if (oparator !== 'add-prd') {
+            data.append('existingImages', JSON.stringify(existingImages));
+            data.append('imageOrder', JSON.stringify(imageOrder));
         }
 
         const endPoint = oparator === 'add-prd' ? `/product` : `/product/${prdId}`;
@@ -86,9 +102,16 @@ export default function ManageProduct() {
         apiFetch(endPoint, {
             method: methord,
             body: data
-        }).then((res) => {
+        }).then(async (res) => {
             if (!res.ok) {
-                toast.error("Can't save product. Please check all details.");
+                let msg = "Can't save product. Please check all details.";
+                try {
+                    const errData = await res.json();
+                    if (errData?.message) msg = errData.message;
+                } catch {
+                    // Keep default error message
+                }
+                toast.error(msg);
             } else {
                 if (oparator === "add-prd") {
                     toast.success("Product published successfully!");

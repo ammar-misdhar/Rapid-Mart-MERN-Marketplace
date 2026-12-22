@@ -1,7 +1,30 @@
-export default function Imagegallery({ selectedProduct, placeOrder }) {
-    //const imageUrl = process.env.REACT_APP_API_URL;
+import { useEffect, useState } from "react";
 
-    const isOutofStock = selectedProduct.productStock === 0
+export default function Imagegallery({ selectedProduct, placeOrder }) {
+    const isOutofStock = selectedProduct.productStock === 0;
+
+    // Support both new images[] array and legacy single image string
+    const galleryImages = Array.isArray(selectedProduct?.images) && selectedProduct.images.length > 0
+        ? selectedProduct.images
+        : (selectedProduct?.image ? [selectedProduct.image] : []);
+
+    const [activeIndex, setActiveIndex] = useState(0);
+
+    // Reset selected thumbnail when viewing a different product
+    useEffect(() => {
+        setActiveIndex(0);
+    }, [selectedProduct?._id]);
+
+    const currentImage = galleryImages[activeIndex] || galleryImages[0] || null;
+    const hasMultipleImages = galleryImages.length > 1;
+
+    const showPrev = () => {
+        setActiveIndex((prev) => (prev === 0 ? galleryImages.length - 1 : prev - 1));
+    };
+
+    const showNext = () => {
+        setActiveIndex((prev) => (prev === galleryImages.length - 1 ? 0 : prev + 1));
+    };
 
     return (
         <div
@@ -31,7 +54,7 @@ export default function Imagegallery({ selectedProduct, placeOrder }) {
                             }}
                         >
                             <img
-                                src={selectedProduct?.image ? selectedProduct.image : null}
+                                src={currentImage}
                                 alt={selectedProduct?.productName || "Product display"}
                                 className="w-100 h-100"
                                 style={{
@@ -40,6 +63,30 @@ export default function Imagegallery({ selectedProduct, placeOrder }) {
                                     display: "block"
                                 }}
                             />
+
+                            {/* Prev / Next arrows shown only when product has multiple images */}
+                            {hasMultipleImages && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={showPrev}
+                                        aria-label="Previous image"
+                                        className="btn btn-light border shadow-sm rounded-circle position-absolute start-0 top-50 translate-middle-y ms-2 d-flex align-items-center justify-content-center"
+                                        style={{ width: "36px", height: "36px", zIndex: 2 }}
+                                    >
+                                        <i className="fi fi-rr-angle-small-left fs-5 d-flex"></i>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={showNext}
+                                        aria-label="Next image"
+                                        className="btn btn-light border shadow-sm rounded-circle position-absolute end-0 top-50 translate-middle-y me-2 d-flex align-items-center justify-content-center"
+                                        style={{ width: "36px", height: "36px", zIndex: 2 }}
+                                    >
+                                        <i className="fi fi-rr-angle-small-right fs-5 d-flex"></i>
+                                    </button>
+                                </>
+                            )}
                         </div>
 
                         {/* Stock Label */}
@@ -59,6 +106,29 @@ export default function Imagegallery({ selectedProduct, placeOrder }) {
                             )}
                         </div>
                     </div>
+
+                    {/* Clickable Thumbnail Strip */}
+                    {hasMultipleImages && (
+                        <div className="d-flex justify-content-center gap-2 mt-3">
+                            {galleryImages.map((imgUrl, idx) => (
+                                <button
+                                    key={`${imgUrl}-${idx}`}
+                                    type="button"
+                                    onClick={() => setActiveIndex(idx)}
+                                    aria-label={`View image ${idx + 1}`}
+                                    className={`p-1 bg-white rounded-3 overflow-hidden ${idx === activeIndex ? "border border-2 border-dark shadow-sm" : "border opacity-75"}`}
+                                    style={{ width: "76px", height: "76px", flexShrink: 0 }}
+                                >
+                                    <img
+                                        src={imgUrl}
+                                        alt={`${selectedProduct?.productName || "Product"} thumbnail ${idx + 1}`}
+                                        className="w-100 h-100 rounded-2"
+                                        style={{ objectFit: "cover", display: "block" }}
+                                    />
+                                </button>
+                            ))}
+                        </div>
+                    )}
 
                     {/* Image Caption */}
                     <div className="d-flex align-items-center justify-content-center gap-2 mt-3 text-secondary small">
