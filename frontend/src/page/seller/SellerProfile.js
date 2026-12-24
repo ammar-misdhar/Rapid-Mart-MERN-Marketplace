@@ -69,17 +69,17 @@ export default function SellerProfile() {
                 // Update local state
                 setUserData(prev => ({
                     ...prev,
-                    userName: e.userName || prev.userName,
-                    firstName: e.firstName || prev.firstName,
-                    lastName: e.lastName || prev.lastName,
-                    email: e.email || prev.email,
-                    contact: e.contact || prev.contact
+                    userName: e.userName ?? "",
+                    firstName: e.firstName ?? "",
+                    lastName: e.lastName ?? "",
+                    email: e.email ?? "",
+                    contact: e.contact ?? ""
                 }));
 
                 // Requirement 2: update context userData for navBar
                 updateUserData({
-                    firstName: e.firstName,
-                    lastName: e.lastName
+                    firstName: e.firstName ?? "",
+                    lastName: e.lastName ?? ""
                 });
                 if (fetchUser) {
                     fetchUser(); // CHANGED: no token or role needed, uses the cookie session

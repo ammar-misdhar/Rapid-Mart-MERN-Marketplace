@@ -4,7 +4,6 @@ import bcrypt from "bcrypt"
 //post new customer
 const postCustomer = async (req, res) => {
     const { userName, firstName, lastName, email, password, contact, address } = req.body;
-    console.log(password);
     try {
         const existingCustomer = await customerModel.findOne({ email: email })
         if (existingCustomer) {
@@ -28,7 +27,7 @@ const getCustomerByID = async (req, res) => {
     const id = req.user.id;
     try {
         const customer = await customerModel.findById(id)
-            .select('firstName lastName address contact')
+            .select('firstName lastName address contact authProvider')
         res.status(200).json(customer)
     } catch (error) {
         console.log(error)
@@ -41,7 +40,7 @@ const getCustomerByIDForProfile = async (req, res) => {
     const id = req.user.id;
     try {
         const customer = await customerModel.findById(id)
-            .select('userName firstName lastName email address contact')
+            .select('userName firstName lastName email address contact authProvider')
         res.status(200).json(customer)
     } catch (error) {
         console.log(error);
@@ -69,6 +68,10 @@ const putCustomer = async (req, res) => {
         if (verifyExsistEmail) return res.status(400).json({ message: "invalid email" });
 
         if (newPassword) {
+            // Google-only accounts have no local password to change
+            if (exsistCustomer.authProvider === "google" || !exsistCustomer.password) {
+                return res.status(400).json({ message: "Password changes are managed by your Google account" });
+            }
             if (!currentPassword) return res.status(400).json({ message: "Current password is required" });
 
             const validCurrentPass = await bcrypt.compare(currentPassword, exsistCustomer.password);

@@ -10,7 +10,7 @@ import 'react-toastify/dist/ReactToastify.css';
 
 export default function PlaceOrder() {
     const apiUrl = process.env.REACT_APP_API_URL;
-    const { userData, userRole: role } = useContext(UserContext);
+    const { userData, userRole: role, updateUserData } = useContext(UserContext);
     const { prdId } = useParams();
 
     const navigate = useNavigate();
@@ -110,6 +110,17 @@ export default function PlaceOrder() {
                     setIsPlacingOrder(false);
                 } else {
                     toast.success("Order placed successfully! Redirecting...");
+                    // Sync newly saved phone/address into UserContext if they were empty
+                    const profileUpdates = {};
+                    if (!String(userData?.contact || "").trim() && e.mobileNumber) {
+                        profileUpdates.contact = String(e.mobileNumber).trim();
+                    }
+                    if (!String(userData?.address || "").trim() && e.address) {
+                        profileUpdates.address = String(e.address).trim();
+                    }
+                    if (Object.keys(profileUpdates).length > 0 && updateUserData) {
+                        updateUserData(profileUpdates);
+                    }
                     // calculate reduce stock
                     const reducedStock = Math.max(0, productData.productStock - e.quantity);
                     fetch(apiUrl + '/product/stock/' + prdId, {

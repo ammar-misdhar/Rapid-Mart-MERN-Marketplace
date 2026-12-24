@@ -2,6 +2,7 @@ import { randomInt } from 'crypto';
 import mongoose from "mongoose";
 import orderModel from "../model/orderModel.js";
 import productModel from "../model/productMoodel.js";
+import customerModel from "../model/customerModel.js";
 import { calculateTotals } from "../utils/deliveryCharge.js";
 
 
@@ -47,6 +48,22 @@ const postOrder = async (req, res) => {
         });
 
         await newOrder.save();
+
+        // Save customer phone & address into profile only if those fields are currently empty
+        // (avoids overwriting a saved home address when shipping a gift elsewhere)
+        const customer = await customerModel.findById(customerID).select('contact address').lean();
+        if (customer) {
+            const profileUpdates = {};
+            if ((!customer.contact || !String(customer.contact).trim()) && mobileNumber) {
+                profileUpdates.contact = String(mobileNumber).trim();
+            }
+            if ((!customer.address || !String(customer.address).trim()) && address) {
+                profileUpdates.address = String(address).trim();
+            }
+            if (Object.keys(profileUpdates).length > 0) {
+                await customerModel.findByIdAndUpdate(customerID, { $set: profileUpdates });
+            }
+        }
 
         await productModel.findByIdAndUpdate(productID, {
             $inc: { soldCount: quantity },

@@ -146,7 +146,9 @@ const sellerLogin = async (req, res) => {
             user: {
                 _id: seller._id,
                 firstName: seller.firstName,
-                lastName: seller.lastName
+                lastName: seller.lastName,
+                contact: seller.contact || "",
+                authProvider: seller.authProvider || "local"
             }
         });
     } catch (error) {
@@ -202,9 +204,9 @@ const getMe = async (req, res) => {
     try {
         let user = null;
         if (req.user.role === "seller") {
-            user = await sellerModel.findById(req.user.id).select("firstName lastName");
+            user = await sellerModel.findById(req.user.id).select("firstName lastName contact authProvider");
         } else {
-            user = await customerModel.findById(req.user.id).select("firstName lastName address contact");
+            user = await customerModel.findById(req.user.id).select("firstName lastName address contact authProvider");
         }
 
         if (!user) {

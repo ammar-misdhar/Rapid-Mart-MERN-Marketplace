@@ -4,8 +4,8 @@ import { UserContext } from "../../context/UserContext";
 import ActiveSessions from "./ActiveSessions";
 
 /**
- * Mobile-responsive Profile & Account Hub for both Customers and Sellers.
- * Displays Personal Details, Security & Password, Active Sessions, Quick Navigation Options, and Sign Out.
+- Mobile-responsive Profile & Account Hub for both Customers and Sellers.
+- Displays Personal Details, Security & Password, Active Sessions, Quick Navigation Options, and Sign Out.
  */
 export default function UserProfileForm({ userData, formValue, error, isSubmitting = false }) {
     const { signOut, userRole: role } = useContext(UserContext);
@@ -47,14 +47,21 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
         }
     };
 
+    const isGeneralValid =
+        formData.firstName.trim().length > 0 &&
+        formData.lastName.trim().length > 0 &&
+        formData.userName.trim().length > 0 &&
+        formData.email.trim().length > 0;
+
     const handleSubmit = (e) => {
         e.preventDefault();
         if (activeTab === "general") {
+            if (!isGeneralValid) return;
             formValue({
-                userName: formData.userName,
-                firstName: formData.firstName,
-                lastName: formData.lastName,
-                email: formData.email,
+                userName: formData.userName.trim(),
+                firstName: formData.firstName.trim(),
+                lastName: formData.lastName.trim(),
+                email: formData.email.trim(),
                 contact: formData.contact,
                 address: formData.address
             });
@@ -94,11 +101,20 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
             { label: "Become a Seller", icon: "fi-rr-store-alt", path: "/seller-login" }
         ];
 
+    // Google-only accounts don't have a local password, so hide the password tab
+    const isGoogleOnlyUser = userData?.authProvider === "google";
+
     const tabs = [
         { id: "general", label: "Personal Details", icon: "fi-rr-user" },
-        { id: "security", label: "Security", icon: "fi-rr-lock" },
+        ...(!isGoogleOnlyUser ? [{ id: "security", label: "Security", icon: "fi-rr-lock" }] : []),
         { id: "sessions", label: "Active Sessions", icon: "fi-rr-shield-check" }
     ];
+
+    useEffect(() => {
+        if (isGoogleOnlyUser && activeTab === "security") {
+            setActiveTab("general");
+        }
+    }, [isGoogleOnlyUser, activeTab]);
 
     const handleSignOut = async () => {
         await signOut();
@@ -249,9 +265,18 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
                                                 Keep your account contact and delivery info up to date.
                                             </p>
 
+                                            {isGoogleOnlyUser && (
+                                                <div className="alert alert-light border small d-flex align-items-center gap-2 mb-4" role="alert">
+                                                    <i className="fi fi-rr-shield-check d-flex text-success flex-shrink-0"></i>
+                                                    <span>Signed in with Google. Your password and sign-in security are managed by your Google account.</span>
+                                                </div>
+                                            )}
+
                                             <div className="row g-3">
                                                 <div className="col-12 col-md-6">
-                                                    <label htmlFor="firstName" className="form-label small fw-semibold">First Name</label>
+                                                    <label htmlFor="firstName" className="form-label small fw-semibold">
+                                                        First Name <span className="text-danger">*</span>
+                                                    </label>
                                                     <input
                                                         id="firstName"
                                                         type="text"
@@ -260,10 +285,13 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
                                                         autoComplete="given-name"
                                                         value={formData.firstName}
                                                         onChange={handleChange}
+                                                        required
                                                     />
                                                 </div>
                                                 <div className="col-12 col-md-6">
-                                                    <label htmlFor="lastName" className="form-label small fw-semibold">Last Name</label>
+                                                    <label htmlFor="lastName" className="form-label small fw-semibold">
+                                                        Last Name <span className="text-danger">*</span>
+                                                    </label>
                                                     <input
                                                         id="lastName"
                                                         type="text"
@@ -272,11 +300,14 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
                                                         autoComplete="family-name"
                                                         value={formData.lastName}
                                                         onChange={handleChange}
+                                                        required
                                                     />
                                                 </div>
 
                                                 <div className="col-12 col-md-6">
-                                                    <label htmlFor="userName" className="form-label small fw-semibold">User Name</label>
+                                                    <label htmlFor="userName" className="form-label small fw-semibold">
+                                                        User Name <span className="text-danger">*</span>
+                                                    </label>
                                                     <div className="input-group">
                                                         <span className="input-group-text bg-body-tertiary text-secondary">@</span>
                                                         <input
@@ -292,7 +323,7 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
                                                     </div>
                                                 </div>
                                                 <div className="col-12 col-md-6">
-                                                    <label htmlFor="contact" className="form-label small fw-semibold">Phone Number</label>
+                                                    <label htmlFor="contact" className="form-label small fw-semibold">{role === "seller" ? "Phone Number (visible to customer)" : "Phone Number"}</label>
                                                     <div className="input-group">
                                                         <span className="input-group-text bg-body-tertiary text-secondary">
                                                             <i className="fi fi-rr-phone-call d-flex"></i>
@@ -312,7 +343,9 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
                                                 </div>
 
                                                 <div className="col-12">
-                                                    <label htmlFor="email" className="form-label small fw-semibold">Email Address</label>
+                                                    <label htmlFor="email" className="form-label small fw-semibold">
+                                                        Email Address <span className="text-danger">*</span>
+                                                    </label>
                                                     <div className="input-group has-validation">
                                                         <span className="input-group-text bg-body-tertiary text-secondary">
                                                             <i className="fi fi-rr-envelope d-flex"></i>
@@ -353,8 +386,8 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
                                         </div>
                                     )}
 
-                                    {/* Security */}
-                                    {activeTab === "security" && (
+                                    {/* Security (hidden for Google-only accounts) */}
+                                    {activeTab === "security" && !isGoogleOnlyUser && (
                                         <div>
                                             <h5 className="fw-bold mb-1">Change Password</h5>
                                             <div className="alert alert-light border small d-flex align-items-start gap-2 mb-4" role="alert">
@@ -432,7 +465,12 @@ export default function UserProfileForm({ userData, formValue, error, isSubmitti
                                             <button
                                                 type="submit"
                                                 className="btn btn-dark rounded-pill px-4 d-inline-flex align-items-center justify-content-center gap-2"
-                                                disabled={isSubmitting || (activeTab === "security" ? !isPasswordValid : !isEditedValid)}
+                                                disabled={
+                                                    isSubmitting ||
+                                                    (activeTab === "security"
+                                                        ? !isPasswordValid
+                                                        : !(isEditedValid && isGeneralValid))
+                                                }
                                             >
                                                 {isSubmitting ? (
                                                     <>

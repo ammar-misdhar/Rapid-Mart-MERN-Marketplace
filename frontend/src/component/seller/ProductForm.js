@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 const MAX_IMAGES = 3;
 
@@ -9,7 +10,8 @@ export default function ProductForm({
     goBack,
     fetchAiDescription,
     aiDescriptionText,
-    isSubmitting = false
+    isSubmitting = false,
+    missingPhone = false
 }) {
     const [isAiLoading, setIsAiLoading] = useState(false);
     const [formValue, setFormValue] = useState({
@@ -197,6 +199,24 @@ export default function ProductForm({
                     </div>
 
                     <div className="card-body p-3 p-md-4 p-lg-5">
+                        {missingPhone && (
+                            <div className="alert alert-warning border-warning d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 rounded-3 mb-4" role="alert">
+                                <div className="d-flex align-items-start gap-2 small">
+                                    <i className="fi fi-rr-phone-call fs-5 mt-1 flex-shrink-0"></i>
+                                    <div>
+                                        <strong className="d-block">Phone number required before posting</strong>
+                                        <span>Customers need your contact number for order support. Please add it in your profile first.</span>
+                                    </div>
+                                </div>
+                                <Link
+                                    to="/seller-profile"
+                                    className="btn btn-dark btn-sm rounded-pill px-3 fw-semibold flex-shrink-0"
+                                >
+                                    Add Phone Number
+                                </Link>
+                            </div>
+                        )}
+
                         <form onSubmit={handleSubmit}>
 
                             {/* Section 1: Product Images (Up to 3) */}
@@ -519,7 +539,7 @@ export default function ProductForm({
                                 <button
                                     type="submit"
                                     className="btn btn-dark btn-lg rounded-3 py-3 fw-bold flex-grow-1 shadow-sm d-inline-flex align-items-center justify-content-center gap-2"
-                                    disabled={!isFormValid || isSubmitting}
+                                    disabled={!isFormValid || isSubmitting || missingPhone}
                                 >
                                     {isSubmitting ? (
                                         <>

@@ -30,7 +30,7 @@ const getSellerByID = async (req, res) => {
     const id = req.user.id;
     try {
         const seller = await sellerModel.findById(id)
-            .select('firstName lastName')
+            .select('firstName lastName contact authProvider')
         res.status(200).json(seller)
     } catch (error) {
         console.log(error);
@@ -43,7 +43,7 @@ const getSellerByIDForProfile = async (req, res) => {
     const id = req.user.id;
     try {
         const seller = await sellerModel.findById(id)
-            .select('userName firstName lastName email contact')
+            .select('userName firstName lastName email contact authProvider')
         res.status(200).json(seller)
     } catch (error) {
         console.log(error);
@@ -70,6 +70,10 @@ const putSeller = async (req, res) => {
         if (verifyExsistEmail) return res.status(400).json({ message: "invalid email" });
 
         if (newPassword) {
+            // Google-only accounts have no local password to change
+            if (exsistSeller.authProvider === "google" || !exsistSeller.password) {
+                return res.status(400).json({ message: "Password changes are managed by your Google account" });
+            }
             if (!currentPassword) return res.status(400).json({ message: "Current password is required" });
 
             const validCurrentPass = await bcrypt.compare(currentPassword, exsistSeller.password);

@@ -222,7 +222,7 @@ export default function AuthRegisterForm({ onSubmit, role, login, isRegistering 
                                 {/* Contact Number */}
                                 <div className="col-12">
                                     <label className="form-label small fw-semibold text-dark">
-                                        Phone Number <span className="text-danger">*</span>
+                                        {isCustomer?"Phone Number":"Phone Number (visible to customer)"} <span className="text-danger">*</span>
                                     </label>
                                     <div className="input-group">
                                         <span className="input-group-text bg-light border-end-0 text-secondary">

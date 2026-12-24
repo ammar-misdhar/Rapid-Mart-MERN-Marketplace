@@ -2,7 +2,8 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import ProductForm from "../../component/seller/ProductForm";
 import SellerNavBar from "../../component/seller/SellerNavBar";
 import LoadingSpinner from "../../component/sheared/LoadingSpinner";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { UserContext } from "../../context/UserContext";
 import { apiFetch } from "../../utils/api"; // CHANGED: cookie-based fetch wrapper
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -18,8 +19,11 @@ export default function ManageProduct() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // CHANGED: localStorage token removed, the HttpOnly cookie is sent by apiFetch
+    const { userData } = useContext(UserContext);
     const { oparator } = useParams();
     const prdId = searchParam.get('prdId') || "";
+    // Sellers (e.g. Google OAuth sign-ups) must save a phone number before posting a product
+    const missingPhone = oparator === 'add-prd' && !String(userData?.contact || '').trim();
 
     const markProductsListStale = () => {
         try {
@@ -181,6 +185,7 @@ export default function ManageProduct() {
                     oparator={oparator}
                     aiDescriptionText={aiDescriptionText}
                     isSubmitting={isSubmitting}
+                    missingPhone={missingPhone}
                 />
             )}
         </>

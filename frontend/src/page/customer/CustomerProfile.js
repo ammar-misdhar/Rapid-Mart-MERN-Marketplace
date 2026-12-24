@@ -68,20 +68,20 @@ export default function CustomerProfile() {
                 // Update local profile state
                 setUserData(prev => ({
                     ...prev,
-                    userName: e.userName || prev.userName,
-                    firstName: e.firstName || prev.firstName,
-                    lastName: e.lastName || prev.lastName,
-                    email: e.email || prev.email,
-                    contact: e.contact || prev.contact,
-                    address: e.address || prev.address
+                    userName: e.userName ?? "",
+                    firstName: e.firstName ?? "",
+                    lastName: e.lastName ?? "",
+                    email: e.email ?? "",
+                    contact: e.contact ?? "",
+                    address: e.address ?? ""
                 }));
 
                 // Requirement 2: update context userData for navBar
                 updateUserData({
-                    firstName: e.firstName,
-                    lastName: e.lastName,
-                    address: e.address,
-                    contact: e.contact
+                    firstName: e.firstName ?? "",
+                    lastName: e.lastName ?? "",
+                    address: e.address ?? "",
+                    contact: e.contact ?? ""
                 });
                 if (fetchUser) {
                     fetchUser();

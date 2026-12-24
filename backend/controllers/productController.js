@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import productModel from "../model/productMoodel.js";
+import sellerModel from "../model/sellerModel.js";
 import { v2 as cloudinary } from "cloudinary";
 import { Readable } from 'stream';
 
@@ -25,6 +26,14 @@ const postNewProduct = async (req, res) => {
     const sellerID = req.user.id;
     const { productName, productDescription, productStock, costPrice, sellingPrice, category, courierService, productWeight } = req.body;
     try {
+        // Require seller to have a phone number saved before publishing a product
+        const seller = await sellerModel.findById(sellerID).select('contact').lean();
+        if (!seller || !seller.contact || !String(seller.contact).trim()) {
+            return res.status(400).json({
+                message: 'Please add your phone number in Profile Settings before posting a product.'
+            });
+        }
+
         const files = req.files || [];
         if (files.length === 0) {
             return res.status(400).json({ message: 'At least one product image is required.' });
